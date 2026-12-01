@@ -1,6 +1,6 @@
 // Offline-Cache. App-Dateien: zuerst übers Netz (damit Updates sofort ankommen),
 // ohne Empfang aus dem Cache. Scanner-Bausteine vom CDN: einmal laden, dann aus dem Cache.
-const VERSION = 'keller-v5';
+const VERSION = 'keller-v6';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 const CDN = ['cdn.jsdelivr.net', 'fastly.jsdelivr.net'];
 

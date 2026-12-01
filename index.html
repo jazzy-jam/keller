@@ -106,6 +106,8 @@ textarea{min-height:84px;resize:vertical}
 .photo img{width:100%;height:100%;object-fit:cover}
 .photo input{position:absolute;inset:0;opacity:0}
 .lookup{font-size:14px;color:var(--muted);margin:6px 2px 0;min-height:20px}
+#f-alts:empty{display:none}
+.chip.alt{font-size:13.5px;max-width:85vw;overflow:hidden;text-overflow:ellipsis}
 details{margin-top:18px;border-top:1px solid var(--line);padding-top:6px}
 summary{font-weight:600;padding:10px 2px;min-height:44px;list-style:none}
 summary::-webkit-details-marker{display:none}
@@ -219,6 +221,7 @@ details[open] summary::after{content:" －"}
     <label for="f-name">Name *</label>
     <input type="text" id="f-name" placeholder="z. B. Karton PC-Gehäuse" autocomplete="off">
     <div class="lookup" id="f-lookup"></div>
+    <div class="chips" id="f-alts" style="padding-top:2px"></div>
     <label for="f-cat">Kategorie</label>
     <input type="text" id="f-cat" list="catlist" placeholder="Auswählen oder neu eintippen" autocomplete="off">
     <datalist id="catlist"></datalist>
@@ -341,7 +344,7 @@ function suggest(name, barcode, extra){
   const score = new Map();
   const add = (c, n) => score.set(keep(c), (score.get(keep(c)) || 0) + n);
   RULES.forEach(([c, kws]) => kws.forEach(k => { if (text.includes(k)) add(c, k.length > 4 ? 3 : 2); }));
-  if (barcode) add('Originalverpackungen', 2);
+  if (barcode) add('Originalverpackungen', 4);
   // Wörter, die schon in einer bestehenden Kategorie vorkommen
   const words = text.split(/[^a-zäöüß0-9]+/).filter(w => w.length >= 4);
   if (words.length) S.items.forEach(i => {
@@ -357,7 +360,11 @@ async function getJSON(url, ms = 7000){
   const ac = new AbortController(); const t = setTimeout(() => ac.abort(), ms);
   try { const r = await fetch(url, {signal: ac.signal}); if (!r.ok) return null; return await r.json(); } catch { return null; } finally { clearTimeout(t); }
 }
+// Eigener Mini-Server (Cloudflare + Serper/Google). Fällt er aus, werden die freien Datenbanken direkt gefragt.
+const LOOKUP_SERVER = 'https://keller-suche.jasmin-joithe.workers.dev';
 async function lookup(code){
+  const m = await getJSON(`${LOOKUP_SERVER}/?ean=${encodeURIComponent(code)}`, 9000);
+  if (m && m.name) return { name: m.name, brand: m.brand || '', alternatives: Array.isArray(m.alternatives) ? m.alternatives : [], extra: '', src: m.source || 'Mini-Server' };
   const off = host => getJSON(`https://${host}/api/v2/product/${encodeURIComponent(code)}.json?fields=product_name,product_name_de,brands,categories`)
     .then(j => j && j.status === 1 && j.product ? { name: j.product.product_name_de || j.product.product_name, brand: (j.product.brands || '').split(',')[0], extra: j.product.categories, src: host } : null);
   const upc = getJSON(`https://api.upcitemdb.com/prod/trial/lookup?upc=${encodeURIComponent(code)}`)
@@ -498,19 +505,22 @@ function openItem(item, preset = {}){
   $('#f-brand').value = v.brand || ''; $('#f-qty').value = v.qty || ''; $('#f-bought').value = v.bought || ''; $('#f-keep').value = v.keepUntil || ''; $('#f-notes').value = v.notes || '';
   $('#f-more').open = !!(v.brand || v.qty > 1 || v.bought || v.keepUntil || v.notes);
   $('#catlist').innerHTML = cats().map(c => `<option value="${esc(c[0])}">`).join('');
-  fillPlaceSelect(v.placeId); setPhoto(v.photo); $('#f-lookup').textContent = '';
+  fillPlaceSelect(v.placeId); setPhoto(v.photo); $('#f-lookup').textContent = ''; $('#f-alts').innerHTML = '';
   $('#delbtn').style.display = item ? '' : 'none';
   updateSugg(); $('#sheet-item').classList.add('on');
 }
 async function runLookup(code){
-  $('#f-lookup').textContent = 'Suche Produktnamen …';
+  $('#f-lookup').textContent = 'Suche Produktnamen …'; $('#f-alts').innerHTML = '';
   const r = await lookup(code);
   if (!$('#sheet-item').classList.contains('on') || $('#f-barcode').value !== code) return;
   if (r){
-    if (!$('#f-name').value.trim()) $('#f-name').value = 'Karton ' + r.name.trim();
+    const auto = !$('#f-name').value.trim();
+    if (auto) $('#f-name').value = r.name.trim();
     if (r.brand && !$('#f-brand').value) $('#f-brand').value = r.brand.trim();
     S.lookupExtra = r.extra || '';
-    $('#f-lookup').textContent = `Gefunden (${r.src}). Du kannst den Namen anpassen.`;
+    $('#f-lookup').textContent = auto ? 'Name automatisch ergänzt. Du kannst ihn anpassen.' : 'Produkt gefunden. Dein Name bleibt, unten stehen Vorschläge.';
+    const alts = [auto ? null : r.name, ...(r.alternatives || [])].filter(x => x && x.trim() !== $('#f-name').value.trim()).slice(0, 4);
+    $('#f-alts').innerHTML = alts.map(x => `<button class="chip alt" data-alt="${esc(x)}">${esc(x)}</button>`).join('');
   } else $('#f-lookup').textContent = 'Produkt nicht gefunden. Bitte Namen selbst eintragen.';
   updateSugg();
 }
@@ -780,7 +790,7 @@ async function importData(file){
 
 /* ---------- Ereignisse ---------- */
 document.addEventListener('click', async e => {
-  const t = e.target.closest('[data-act],[data-tab],[data-cat],[data-open],[data-place],[data-sugg],[data-apply],[data-merge],[data-rename]');
+  const t = e.target.closest('[data-act],[data-tab],[data-cat],[data-open],[data-place],[data-sugg],[data-apply],[data-merge],[data-rename],[data-alt]');
   if (!t) return;
   const d = t.dataset;
   if (d.tab) return setTab(d.tab);
@@ -788,6 +798,11 @@ document.addEventListener('click', async e => {
   if (d.open) { e.preventDefault(); return openItem(S.items.find(i => i.id === d.open)); }
   if (d.place) return openPlace(S.places.find(p => p.id === d.place));
   if (d.sugg) { $('#f-cat').value = d.sugg; return updateSugg(); }
+  if (d.alt) {
+    const old = $('#f-name').value.trim(); $('#f-name').value = d.alt;
+    if (old) t.dataset.alt = old, t.textContent = old; else t.remove();
+    return updateSugg();
+  }
   if (d.apply) {
     const ids = d.ids.split(',');
     for (const it of S.items.filter(i => ids.includes(i.id))) { it.category = d.apply; it.updated = Date.now(); await put('items', it); }
