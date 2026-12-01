@@ -141,7 +141,7 @@ details[open] summary::after{content:" －"}
 /* Dialog & Toast */
 #dlg{position:fixed;inset:0;z-index:40;background:#0008;display:none;align-items:flex-end;justify-content:center;padding:16px 12px calc(var(--safe-b) + 16px)}
 #dlg.on{display:flex}
-#dlg .box{background:var(--card);border-radius:18px;padding:18px;width:100%;max-width:460px}
+#dlg .box{background:var(--card);border-radius:18px;padding:18px;width:100%;max-width:460px;max-height:80vh;overflow-y:auto}
 #dlg h3{margin:0 0 6px}#dlg p{margin:0 0 14px;color:var(--muted)}
 #toast{position:fixed;left:50%;bottom:calc(var(--safe-b) + 100px);transform:translateX(-50%);z-index:50;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14.5px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
 #toast.on{opacity:1}
@@ -184,7 +184,12 @@ details[open] summary::after{content:" －"}
   </section>
 
   <!-- ORDNEN -->
-  <section class="view" id="v-ordnen"><div id="ordnen"></div></section>
+  <section class="view" id="v-ordnen">
+    <p class="count">Kategorien, z. B. „Schulsachen“ oder „Originalverpackungen“. Eine Beschreibung hilft dir, Dinge richtig einzusortieren.</p>
+    <button class="btn pri full" data-act="newcat">Neue Kategorie anlegen</button>
+    <div class="list" id="catlistview" style="margin-top:12px"></div>
+    <div id="ordnen"></div>
+  </section>
 
   <!-- MEHR -->
   <section class="view" id="v-mehr">
@@ -207,7 +212,7 @@ details[open] summary::after{content:" －"}
   <button data-tab="lager" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 8l9-5 9 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M8 21v-8h8v8"/></svg>Lager</button>
   <button data-tab="orte"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Orte</button>
   <button class="scan" data-act="newitem" aria-label="Neuer Eintrag"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></button>
-  <button data-tab="ordnen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M17.5 14v7M14 17.5h7"/></svg>Ordnen</button>
+  <button data-tab="ordnen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Kategorien</button>
   <button data-tab="mehr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Statistik</button>
 </nav>
 
@@ -223,8 +228,7 @@ details[open] summary::after{content:" －"}
     <div class="lookup" id="f-lookup"></div>
     <div class="chips" id="f-alts" style="padding-top:2px"></div>
     <label for="f-cat">Kategorie</label>
-    <input type="text" id="f-cat" list="catlist" placeholder="Auswählen oder neu eintippen" autocomplete="off">
-    <datalist id="catlist"></datalist>
+    <select id="f-cat"></select>
     <div class="chips" id="f-sugg"></div>
     <label for="f-place">Standort</label>
     <select id="f-place"></select>
@@ -250,6 +254,19 @@ details[open] summary::after{content:" －"}
     <p class="crophint">Mit einem Finger verschieben, mit zwei Fingern zoomen.</p>
     <div class="cropctl"><span aria-hidden="true">−</span><input type="range" id="crop-zoom" min="1" max="4" step="0.01" value="1" aria-label="Zoom"><span aria-hidden="true">＋</span></div>
     <div class="cropctl"><button class="btn full" data-act="croprotate">Um 90° drehen</button></div>
+  </div>
+</div>
+
+<!-- KATEGORIE -->
+<div class="sheet" id="sheet-cat">
+  <div class="bar"><button data-act="closecat">Abbrechen</button><b id="cattitle">Neue Kategorie</b><button class="save" data-act="savecat">Sichern</button></div>
+  <div class="body">
+    <label for="c-name">Name *</label><input type="text" id="c-name" placeholder="z. B. Schulsachen" autocomplete="off">
+    <label for="c-desc">Beschreibung</label><textarea id="c-desc" placeholder="z. B. Hefte, Ordner und Zeugnisse aus der Schulzeit"></textarea>
+    <div style="margin-top:24px" class="stack">
+      <button class="btn full" id="catshow" data-act="showcat">Alle Einträge dieser Kategorie anzeigen</button>
+      <button class="btn danger full" id="catdel" data-act="delcat">Kategorie löschen</button>
+    </div>
   </div>
 </div>
 
@@ -307,8 +324,8 @@ function ask(title, text, buttons){
 let dbh;
 function openDB(){
   return new Promise((res, rej) => {
-    const r = indexedDB.open('kellerkatalog', 1);
-    r.onupgradeneeded = () => { const d = r.result; d.createObjectStore('items', {keyPath:'id'}); d.createObjectStore('places', {keyPath:'id'}); };
+    const r = indexedDB.open('kellerkatalog', 2);
+    r.onupgradeneeded = () => { const d = r.result; for (const st of ['items', 'places', 'cats']) if (!d.objectStoreNames.contains(st)) d.createObjectStore(st, {keyPath:'id'}); };
     r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
   });
 }
@@ -319,9 +336,18 @@ const getAll = store => tx(store, 'readonly', s => s.getAll());
 const put = (store, obj) => tx(store, 'readwrite', s => s.put(obj));
 const del = (store, id) => tx(store, 'readwrite', s => s.delete(id));
 
-const S = { items: [], places: [], tab: 'lager', q: '', cat: '', place: '', editing: null, photo: null, editingPlace: null, scanMode: 'add' };
+const S = { items: [], places: [], cats: [], tab: 'lager', q: '', cat: '', place: '', editing: null, photo: null, editingPlace: null, scanMode: 'add' };
 const placeName = id => (S.places.find(p => p.id === id) || {}).name || '';
-const cats = () => { const m = new Map(); S.items.forEach(i => { if (i.category) m.set(i.category, (m.get(i.category) || 0) + 1); }); return [...m].sort((a,b) => a[0].localeCompare(b[0], 'de')); };
+// Kategorien sind eigene Objekte (wie Orte). Einträge merken sich den Namen.
+const catCount = name => S.items.filter(i => i.category === name).length;
+const cats = () => S.cats.map(c => [c.name, catCount(c.name)]).sort((a,b) => a[0].localeCompare(b[0], 'de'));
+const findCat = name => S.cats.find(c => norm(c.name) === norm(name));
+async function ensureCat(name){
+  name = String(name || '').trim(); if (!name) return '';
+  const hit = findCat(name); if (hit) return hit.name;
+  const c = { id: uid(), name, desc: '' }; await put('cats', c); S.cats.push(c); return name;
+}
+async function migrateCats(){ for (const i of S.items) if (i.category) i.category = await ensureCat(i.category); }
 
 /* ---------- Kategorie-Vorschläge ---------- */
 const RULES = [
@@ -340,7 +366,8 @@ const RULES = [
 function suggest(name, barcode, extra){
   const text = norm([name, extra].join(' '));
   const existing = cats().map(c => c[0]);
-  const keep = c => existing.find(e => norm(e) === norm(c)) || c;
+  const stem = x => norm(x).replace(/(en|er|e|n|s)$/,'').replace(/[^a-zäöüß0-9]/g,'');
+  const keep = c => existing.find(e => norm(e) === norm(c)) || existing.find(e => stem(e) && stem(e) === stem(c)) || c;
   const score = new Map();
   const add = (c, n) => score.set(keep(c), (score.get(keep(c)) || 0) + n);
   RULES.forEach(([c, kws]) => kws.forEach(k => { if (text.includes(k)) add(c, k.length > 4 ? 3 : 2); }));
@@ -374,7 +401,7 @@ async function lookup(code){
 }
 
 /* ---------- Ansichten ---------- */
-const TITLES = { lager: ['Lager', 'Dein Keller'], orte: ['Orte', 'Wo was steht'], ordnen: ['Ordnen', 'Vorschläge zum Sortieren'], mehr: ['Statistik', 'Überblick & Ausmisten'] };
+const TITLES = { lager: ['Lager', 'Dein Keller'], orte: ['Orte', 'Wo was steht'], ordnen: ['Kategorien', 'Wie dein Keller sortiert ist'], mehr: ['Statistik', 'Überblick & Ausmisten'] };
 function setTab(t){
   S.tab = t;
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + t));
@@ -385,7 +412,7 @@ function setTab(t){
 function thumb(i){ return i.photo ? `<span class="thumb"><img src="${i.photo}" alt=""></span>` : `<span class="thumb">${esc((i.name || '?')[0].toUpperCase())}</span>`; }
 
 function renderLager(){
-  const cs = cats(); const none = S.items.filter(i => !i.category).length;
+  const cs = cats().filter(c => c[1] > 0); const none = S.items.filter(i => !i.category).length;
   $('#catchips').innerHTML = `<button class="chip ${S.cat === '' ? 'on' : ''}" data-cat="">Alle ${S.items.length}</button>` +
     cs.map(([c, n]) => `<button class="chip ${S.cat === c ? 'on' : ''}" data-cat="${esc(c)}">${esc(c)} ${n}</button>`).join('') +
     (none ? `<button class="chip ${S.cat === '__none' ? 'on' : ''}" data-cat="__none">Ohne Kategorie ${none}</button>` : '');
@@ -420,29 +447,23 @@ function similarPairs(){
   return out;
 }
 function renderOrdnen(){
+  const list = S.cats.slice().sort((a,b) => a.name.localeCompare(b.name, 'de'));
+  $('#catlistview').innerHTML = list.length ? list.map(c => `<button class="item" data-catedit="${esc(c.id)}"><span style="flex:1"><b>${esc(c.name)}</b><small>${esc(c.desc || 'Keine Beschreibung')}</small></span><small>${catCount(c.name)}</small></button>`).join('')
+    : `<div class="empty"><b>Noch keine Kategorien</b>Lege Kategorien hier an oder direkt beim Erfassen eines Eintrags.</div>`;
   let h = '';
   const unc = S.items.filter(i => !i.category);
   const groups = new Map(); const rest = [];
   unc.forEach(i => { const s = suggest(i.name, i.barcode, i.brand)[0]; if (s) { if (!groups.has(s)) groups.set(s, []); groups.get(s).push(i); } else rest.push(i); });
-  h += `<h2>Einträge ohne Kategorie</h2>`;
-  if (!unc.length) h += `<div class="card"><p>Alle Einträge haben eine Kategorie.</p></div>`;
-  [...groups].sort((a,b) => b[1].length - a[1].length).forEach(([c, arr]) => {
-    h += `<div class="card"><h3>${esc(c)}</h3><p>Vorschlag für ${arr.length} ${arr.length === 1 ? 'Eintrag' : 'Einträge'}:</p><ul class="groupitems">${arr.slice(0, 8).map(i => `<li>${esc(i.name)}</li>`).join('')}${arr.length > 8 ? `<li>… und ${arr.length - 8} weitere</li>` : ''}</ul><button class="btn kraft full" data-apply="${esc(c)}" data-ids="${esc(arr.map(i => i.id).join(','))}">${arr.length > 1 ? 'Alle' : 'Eintrag'} in „${esc(c)}“ einsortieren</button></div>`;
-  });
-  if (rest.length) h += `<div class="card"><h3>Dafür habe ich keinen Vorschlag</h3><ul class="groupitems">${rest.map(i => `<li><a href="#" data-open="${esc(i.id)}" style="color:inherit">${esc(i.name)}</a></li>`).join('')}</ul><p>Tippe einen Eintrag an und gib eine Kategorie ein.</p></div>`;
   const pairs = similarPairs();
-  if (pairs.length){
-    h += `<h2>Ähnliche Kategorien</h2>`;
-    pairs.forEach(([a, b]) => { h += `<div class="card"><p>„${esc(a)}“ und „${esc(b)}“ meinen vielleicht dasselbe.</p><div class="row" style="margin-top:8px"><button class="btn" style="flex:1" data-merge="${esc(b)}" data-into="${esc(a)}">→ ${esc(a)}</button><button class="btn" style="flex:1" data-merge="${esc(a)}" data-into="${esc(b)}">→ ${esc(b)}</button></div></div>`; });
-  }
   const big = cats().filter(c => c[1] >= 15);
-  if (big.length){
-    h += `<h2>Große Kategorien</h2>`;
-    big.forEach(([c, n]) => { h += `<div class="card"><p>„${esc(c)}“ hat ${n} Einträge. Vielleicht lohnt es sich, sie aufzuteilen, z. B. nach Ort oder Jahrzehnt. Tippe unten auf die Kategorie, um sie umzubenennen.</p></div>`; });
-  }
-  h += `<h2>Alle Kategorien</h2>`;
-  const cs = cats();
-  h += cs.length ? `<div class="list">${cs.map(([c, n]) => `<button class="item" data-rename="${esc(c)}"><span style="flex:1"><b>${esc(c)}</b><small>Antippen zum Umbenennen oder Zusammenführen</small></span><small>${n}</small></button>`).join('')}</div>` : `<div class="card"><p>Noch keine Kategorien. Sie entstehen, sobald du beim Erfassen eine eintippst.</p></div>`;
+  if (unc.length || pairs.length || big.length) h += `<h2>Vorschläge</h2>`;
+  [...groups].sort((a,b) => b[1].length - a[1].length).forEach(([c, arr]) => {
+    const isNew = !findCat(c);
+    h += `<div class="card"><h3>${esc(c)}${isNew ? ' <small style="font-weight:400;color:var(--muted)">(neue Kategorie)</small>' : ''}</h3><p>Vorschlag für ${arr.length} ${arr.length === 1 ? 'Eintrag' : 'Einträge'} ohne Kategorie:</p><ul class="groupitems">${arr.slice(0, 8).map(i => `<li>${esc(i.name)}</li>`).join('')}${arr.length > 8 ? `<li>… und ${arr.length - 8} weitere</li>` : ''}</ul><button class="btn kraft full" data-apply="${esc(c)}" data-ids="${esc(arr.map(i => i.id).join(','))}">${arr.length > 1 ? 'Alle' : 'Eintrag'} in „${esc(c)}“ einsortieren</button></div>`;
+  });
+  if (rest.length) h += `<div class="card"><h3>Ohne Kategorie, ohne Vorschlag</h3><ul class="groupitems">${rest.map(i => `<li><a href="#" data-open="${esc(i.id)}" style="color:inherit">${esc(i.name)}</a></li>`).join('')}</ul><p>Tippe einen Eintrag an und wähle eine Kategorie.</p></div>`;
+  pairs.forEach(([a, b]) => { h += `<div class="card"><p>„${esc(a)}“ und „${esc(b)}“ meinen vielleicht dasselbe. Zusammenführen?</p><div class="row" style="margin-top:8px"><button class="btn" style="flex:1" data-merge="${esc(b)}" data-into="${esc(a)}">→ ${esc(a)}</button><button class="btn" style="flex:1" data-merge="${esc(a)}" data-into="${esc(b)}">→ ${esc(b)}</button></div></div>`; });
+  big.forEach(([c, n]) => { h += `<div class="card"><p>„${esc(c)}“ hat ${n} Einträge. Vielleicht lohnt es sich, sie aufzuteilen, z. B. nach Ort oder Jahrzehnt.</p></div>`; });
   $('#ordnen').innerHTML = h;
 }
 
@@ -458,7 +479,7 @@ function renderMehr(){
   let h = `<div class="kpis"><div class="kpi"><b>${N}</b><small>Einträge</small></div><div class="kpi"><b>${cats().length}</b><small>Kategorien</small></div><div class="kpi"><b>${S.places.length}</b><small>Orte</small></div></div>`;
 
   // Verteilung nach Kategorie
-  const cs = cats().sort((a,b) => b[1] - a[1]); const none = S.items.filter(i => !i.category).length;
+  const cs = cats().filter(c => c[1] > 0).sort((a,b) => b[1] - a[1]); const none = S.items.filter(i => !i.category).length;
   const max = Math.max(none, ...cs.map(c => c[1]));
   const bar = (label, n, v) => `<button class="bar-row" data-act="gocat" data-v="${esc(v)}"><span class="lbl"><span>${esc(label)}</span><span>${n} · ${pct(n)} %</span></span><span class="trk"><i style="width:${Math.max(2, n / max * 100)}%"></i></span></button>`;
   h += `<h2>Verteilung nach Kategorie</h2><div class="card"><div class="bars">${cs.map(([c, n]) => bar(c, n, c)).join('')}${none ? bar('Ohne Kategorie', none, '__none') : ''}</div></div>`;
@@ -483,6 +504,10 @@ function renderMehr(){
 function render(){ ({lager: renderLager, orte: renderOrte, ordnen: renderOrdnen, mehr: renderMehr})[S.tab](); }
 
 /* ---------- Eintrag bearbeiten ---------- */
+function fillCatSelect(sel){
+  $('#f-cat').innerHTML = `<option value="">Keine Kategorie</option>` + S.cats.slice().sort((a,b) => a.name.localeCompare(b.name, 'de')).map(c => `<option value="${esc(c.name)}">${esc(c.name)}</option>`).join('') + `<option value="__new">＋ Neue Kategorie …</option>`;
+  $('#f-cat').value = sel && findCat(sel) ? findCat(sel).name : '';
+}
 function fillPlaceSelect(sel){
   $('#f-place').innerHTML = `<option value="">Kein Ort</option>` + S.places.slice().sort((a,b) => a.name.localeCompare(b.name, 'de')).map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('') + `<option value="__new">＋ Neuer Ort …</option>`;
   $('#f-place').value = sel || '';
@@ -494,17 +519,16 @@ function setPhoto(src){
   box.prepend(el); box.classList.toggle('has', !!src); $('#photoacts').hidden = !src;
 }
 function updateSugg(){
-  const s = suggest($('#f-name').value, $('#f-barcode').value, $('#f-brand').value + ' ' + (S.lookupExtra || '')).filter(c => norm(c) !== norm($('#f-cat').value));
-  $('#f-sugg').innerHTML = s.map(c => `<button class="chip sugg" data-sugg="${esc(c)}">${esc(c)}</button>`).join('');
+  const s = suggest($('#f-name').value, $('#f-barcode').value, $('#f-brand').value + ' ' + (S.lookupExtra || '')).filter(c => norm(c) !== norm($('#f-cat').value)).slice(0, 3);
+  $('#f-sugg').innerHTML = s.map(c => `<button class="chip sugg" data-sugg="${esc(c)}">${findCat(c) ? '' : '＋ '}${esc(c)}</button>`).join('');
 }
 function openItem(item, preset = {}){
   S.editing = item; S.lookupExtra = '';
   const v = Object.assign({ name:'', category:'', placeId: S.lastPlace || '', barcode:'', brand:'', qty:'', bought:'', keepUntil:'', notes:'', photo:null }, item || {}, preset);
   $('#itemtitle').textContent = item ? 'Bearbeiten' : 'Neuer Eintrag';
-  $('#f-name').value = v.name; $('#f-cat').value = v.category; $('#f-barcode').value = v.barcode;
+  $('#f-name').value = v.name; fillCatSelect(v.category); $('#f-barcode').value = v.barcode;
   $('#f-brand').value = v.brand || ''; $('#f-qty').value = v.qty || ''; $('#f-bought').value = v.bought || ''; $('#f-keep').value = v.keepUntil || ''; $('#f-notes').value = v.notes || '';
   $('#f-more').open = !!(v.brand || v.qty > 1 || v.bought || v.keepUntil || v.notes);
-  $('#catlist').innerHTML = cats().map(c => `<option value="${esc(c[0])}">`).join('');
   fillPlaceSelect(v.placeId); setPhoto(v.photo); $('#f-lookup').textContent = ''; $('#f-alts').innerHTML = '';
   $('#delbtn').style.display = item ? '' : 'none';
   updateSugg(); $('#sheet-item').classList.add('on');
@@ -529,7 +553,7 @@ async function saveItem(){
   if (!name){ toast('Bitte einen Namen eingeben'); $('#f-name').focus(); return; }
   const placeId = $('#f-place').value === '__new' ? '' : $('#f-place').value;
   const it = Object.assign({}, S.editing || { id: uid(), created: Date.now() }, {
-    name, category: $('#f-cat').value.trim(), placeId, barcode: $('#f-barcode').value.trim(),
+    name, category: await ensureCat($('#f-cat').value === '__new' ? '' : $('#f-cat').value), placeId, barcode: $('#f-barcode').value.trim(),
     brand: $('#f-brand').value.trim(), qty: parseInt($('#f-qty').value, 10) || 1, bought: $('#f-bought').value,
     keepUntil: $('#f-keep').value, notes: $('#f-notes').value.trim(), photo: S.photo, updated: Date.now()
   });
@@ -603,7 +627,7 @@ function finishCrop(){
 
 /* ---------- Orte ---------- */
 function openPlace(p){
-  resetPlaceSheet(); S.editingPlace = p; $('#placetitle').textContent = p ? 'Ort bearbeiten' : 'Neuer Ort';
+  S.editingPlace = p; $('#placetitle').textContent = p ? 'Ort bearbeiten' : 'Neuer Ort';
   $('#p-name').value = p ? p.name : ''; $('#p-desc').value = p ? (p.desc || '') : '';
   $('#placedel').style.display = p ? '' : 'none'; $('#placeshow').style.display = p ? '' : 'none';
   $('#sheet-place').classList.add('on');
@@ -768,7 +792,7 @@ async function onCode(code){
 
 /* ---------- Backup ---------- */
 async function exportData(){
-  const data = JSON.stringify({ app: 'kellerkatalog', version: 1, exported: new Date().toISOString(), items: S.items, places: S.places });
+  const data = JSON.stringify({ app: 'kellerkatalog', version: 2, exported: new Date().toISOString(), items: S.items, places: S.places, cats: S.cats });
   const name = `kellerkatalog-${new Date().toISOString().slice(0,10)}.json`;
   const file = new File([data], name, { type: 'application/json' });
   try {
@@ -780,24 +804,26 @@ async function importData(file){
   try {
     const d = JSON.parse(await file.text());
     if (d.app !== 'kellerkatalog' || !Array.isArray(d.items)) throw 0;
-    const a = await ask('Backup wiederherstellen?', `${d.items.length} Einträge und ${(d.places || []).length} Orte. Einträge mit gleicher ID werden überschrieben, alles andere bleibt.`, [['Wiederherstellen', true, 'pri'], ['Abbrechen', false]]);
+    const a = await ask('Backup wiederherstellen?', `${d.items.length} Einträge, ${(d.places || []).length} Orte und ${(d.cats || []).length} Kategorien. Einträge mit gleicher ID werden überschrieben, alles andere bleibt.`, [['Wiederherstellen', true, 'pri'], ['Abbrechen', false]]);
     if (!a) return;
     for (const p of d.places || []) await put('places', p);
+    for (const c of d.cats || []) await put('cats', c);
     for (const i of d.items) await put('items', i);
-    S.items = await getAll('items'); S.places = await getAll('places'); render(); toast('Backup wiederhergestellt');
+    S.items = await getAll('items'); S.places = await getAll('places'); S.cats = await getAll('cats'); await migrateCats(); render(); toast('Backup wiederhergestellt');
   } catch { toast('Diese Datei ist kein gültiges Backup'); }
 }
 
 /* ---------- Ereignisse ---------- */
 document.addEventListener('click', async e => {
-  const t = e.target.closest('[data-act],[data-tab],[data-cat],[data-open],[data-place],[data-sugg],[data-apply],[data-merge],[data-rename],[data-alt]');
+  const t = e.target.closest('[data-act],[data-tab],[data-cat],[data-open],[data-place],[data-sugg],[data-apply],[data-merge],[data-catedit],[data-alt]');
   if (!t) return;
   const d = t.dataset;
   if (d.tab) return setTab(d.tab);
   if (d.cat !== undefined) { S.cat = d.cat; return renderLager(); }
   if (d.open) { e.preventDefault(); return openItem(S.items.find(i => i.id === d.open)); }
   if (d.place) return openPlace(S.places.find(p => p.id === d.place));
-  if (d.sugg) { $('#f-cat').value = d.sugg; return updateSugg(); }
+  if (d.sugg) { const n = await ensureCat(d.sugg); fillCatSelect(n); return updateSugg(); }
+  if (d.catedit) return openCat(S.cats.find(c => c.id === d.catedit));
   if (d.alt) {
     const old = $('#f-name').value.trim(); $('#f-name').value = d.alt;
     if (old) t.dataset.alt = old, t.textContent = old; else t.remove();
@@ -805,13 +831,11 @@ document.addEventListener('click', async e => {
   }
   if (d.apply) {
     const ids = d.ids.split(',');
-    for (const it of S.items.filter(i => ids.includes(i.id))) { it.category = d.apply; it.updated = Date.now(); await put('items', it); }
+    const target = await ensureCat(d.apply);
+    for (const it of S.items.filter(i => ids.includes(i.id))) { it.category = target; it.updated = Date.now(); await put('items', it); }
     render(); return toast(`${ids.length} einsortiert in „${d.apply}“`);
   }
   if (d.merge) { await renameCat(d.merge, d.into); return; }
-  if (d.rename) {
-    return openRename(d.rename);
-  }
   switch (d.act){
     case 'scan': return openScanner('add');
     case 'scanfield': return openScanner('field');
@@ -834,7 +858,12 @@ document.addEventListener('click', async e => {
     }
     case 'newplace': return openPlace(null);
     case 'closeplace': S.placeReturn = false; return $('#sheet-place').classList.remove('on');
-    case 'saveplace': return S.renamingCat ? saveRename() : savePlace();
+    case 'saveplace': return savePlace();
+    case 'newcat': return openCat(null);
+    case 'closecat': S.catReturn = false; if (S.catResolve) { const r = S.catResolve; S.catResolve = null; r(null); } return $('#sheet-cat').classList.remove('on');
+    case 'savecat': return saveCat();
+    case 'showcat': { S.cat = S.editingCat.name; S.place = ''; $('#sheet-cat').classList.remove('on'); return setTab('lager'); }
+    case 'delcat': return deleteCat();
     case 'showplace': { S.place = S.editingPlace.id; S.cat = ''; $('#sheet-place').classList.remove('on'); return setTab('lager'); }
     case 'delplace': {
       const p = S.editingPlace; const n = S.items.filter(i => i.placeId === p.id).length;
@@ -847,29 +876,73 @@ document.addEventListener('click', async e => {
     case 'export': return exportData();
   }
 });
-// Kategorie umbenennen nutzt das Orts-Formular als einfaches Eingabefeld
-function openRename(c){
-  S.renamingCat = c; $('#placetitle').textContent = 'Kategorie umbenennen';
-  $('#p-name').value = c; $('#p-desc').closest('.body').querySelectorAll('label')[1].style.display = 'none'; $('#p-desc').style.display = 'none';
-  $('#placedel').style.display = 'none'; $('#placeshow').style.display = 'none'; $('#sheet-place').classList.add('on');
+/* ---------- Kategorien verwalten ---------- */
+function openCat(c){
+  S.editingCat = c || null; $('#cattitle').textContent = c ? 'Kategorie bearbeiten' : 'Neue Kategorie';
+  $('#c-name').value = c ? c.name : ''; $('#c-desc').value = c ? (c.desc || '') : '';
+  $('#catdel').style.display = c ? '' : 'none'; $('#catshow').style.display = c && catCount(c.name) ? '' : 'none';
+  $('#sheet-cat').classList.add('on');
 }
-async function saveRename(){
-  const into = $('#p-name').value.trim(); const from = S.renamingCat; resetPlaceSheet();
-  $('#sheet-place').classList.remove('on'); if (into && into !== from) await renameCat(from, into);
+async function saveCat(){
+  const name = $('#c-name').value.trim(), desc = $('#c-desc').value.trim();
+  if (!name){ toast('Bitte einen Namen eingeben'); return; }
+  const cur = S.editingCat, other = findCat(name);
+  if (other && (!cur || other.id !== cur.id)) {
+    if (!cur) { toast(`„${other.name}“ gibt es schon`); return; }
+    const n = catCount(cur.name);
+    const a = await ask('Kategorien zusammenführen?', `„${other.name}“ gibt es schon. ${n ? `${n === 1 ? 'Der Eintrag' : `Die ${n} Einträge`} aus „${cur.name}“ ${n === 1 ? 'wandert' : 'wandern'} dorthin, ` : ''}„${cur.name}“ wird danach gelöscht.`, [['Zusammenführen', true, 'pri'], ['Abbrechen', false]]);
+    if (!a) return;
+    await renameCat(cur.name, other.name); $('#sheet-cat').classList.remove('on'); return;
+  }
+  const c = Object.assign({}, cur || { id: uid() }, { name, desc });
+  await put('cats', c);
+  if (cur && cur.name !== name) {
+    for (const it of S.items.filter(i => i.category === cur.name)) { it.category = name; it.updated = Date.now(); await put('items', it); }
+    if (S.cat === cur.name) S.cat = name;
+  }
+  const i = S.cats.findIndex(x => x.id === c.id); if (i >= 0) S.cats[i] = c; else S.cats.push(c);
+  $('#sheet-cat').classList.remove('on');
+  if (S.catReturn){ S.catReturn = false; fillCatSelect(c.name); updateSugg(); }
+  if (S.catResolve){ const r = S.catResolve; S.catResolve = null; r(c.name); return; }
+  render(); toast('Kategorie gesichert');
 }
-function resetPlaceSheet(){ S.renamingCat = null; $('#p-desc').style.display = ''; $('#p-desc').closest('.body').querySelectorAll('label')[1].style.display = ''; }
+// Öffnet "Neue Kategorie" und liefert den Namen zurück (oder null bei Abbrechen)
+function newCatPrompt(){ return new Promise(res => { S.catResolve = res; openCat(null); }); }
+async function deleteCat(){
+  const c = S.editingCat; const hit = S.items.filter(i => i.category === c.name); const n = hit.length;
+  let target = '';
+  if (!n) {
+    const a = await ask('Kategorie löschen?', `„${c.name}“ wird entfernt.`, [['Löschen', true, 'danger'], ['Abbrechen', false]]);
+    if (!a) return;
+  } else {
+    const others = S.cats.filter(x => x.id !== c.id);
+    const a = await ask('Kategorie löschen?', `${n} ${n === 1 ? 'Eintrag hat' : 'Einträge haben'} die Kategorie „${c.name}“. Beim Löschen ${n === 1 ? 'wird er' : 'werden sie'} „Ohne Kategorie“. Du kannst ${n === 1 ? 'ihn' : 'sie'} stattdessen auch in eine andere Kategorie verschieben.`,
+      [['Löschen, Einträge ohne Kategorie', 'none', 'danger'], ['In andere Kategorie verschieben …', 'move'], ['Abbrechen', null]]);
+    if (!a) return;
+    if (a === 'move') {
+      target = await ask('Wohin verschieben?', `${n} ${n === 1 ? 'Eintrag' : 'Einträge'} aus „${c.name}“.`, [['＋ Neue Kategorie …', '__new', 'pri'], ...others.sort((x, y) => x.name.localeCompare(y.name, 'de')).map(o => [o.name, o.name]), ['Abbrechen', null, 'danger']]);
+      if (target === '__new') target = await newCatPrompt();
+      if (!target) return;
+    }
+  }
+  for (const it of hit) { it.category = target; it.updated = Date.now(); await put('items', it); }
+  await del('cats', c.id); S.cats = S.cats.filter(x => x.id !== c.id); if (S.cat === c.name) S.cat = '';
+  $('#sheet-cat').classList.remove('on'); render();
+  toast(!n ? 'Kategorie gelöscht' : target ? `${n} → „${target}“ verschoben, Kategorie gelöscht` : `Kategorie gelöscht, ${n} jetzt ohne Kategorie`);
+}
 async function renameCat(from, into){
+  into = await ensureCat(into);
   const hit = S.items.filter(i => i.category === from);
   for (const it of hit) { it.category = into; it.updated = Date.now(); await put('items', it); }
-  if (S.cat === from) S.cat = into; render(); toast(`${hit.length} Einträge → „${into}“`);
+  const old = findCat(from); if (old && norm(old.name) !== norm(into)) { await del('cats', old.id); S.cats = S.cats.filter(x => x.id !== old.id); }
+  if (S.cat === from) S.cat = into; render(); toast(`${hit.length} ${hit.length === 1 ? 'Eintrag' : 'Einträge'} → „${into}“`);
 }
-$('#sheet-place').addEventListener('click', e => { if (e.target.closest('[data-act="closeplace"]')) resetPlaceSheet(); });
 
 $('#q').addEventListener('input', e => { S.q = e.target.value; renderLager(); });
 $('#placefilter').addEventListener('change', e => { S.place = e.target.value; renderLager(); });
 $('#f-name').addEventListener('input', updateSugg);
 $('#f-barcode').addEventListener('change', e => { const c = e.target.value.trim(); if (/^\d{8,14}$/.test(c)) runLookup(c); });
-$('#f-cat').addEventListener('input', updateSugg);
+$('#f-cat').addEventListener('change', e => { if (e.target.value === '__new') { e.target.value = ''; S.catReturn = true; openCat(null); } updateSugg(); });
 $('#f-place').addEventListener('change', e => { if (e.target.value === '__new') { e.target.value = ''; S.placeReturn = true; openPlace(null); } });
 for (const id of ['#f-photo', '#f-photo2']) $(id).addEventListener('change', e => { const f = e.target.files[0]; if (f) openCrop(f); e.target.value = ''; });
 $('#scanphoto').addEventListener('change', e => { const f = e.target.files[0]; if (f) scanPhoto(f); e.target.value = ''; });
@@ -877,7 +950,7 @@ $('#importfile').addEventListener('change', e => { const f = e.target.files[0]; 
 
 /* ---------- Start ---------- */
 (async () => {
-  try { dbh = await openDB(); S.items = await getAll('items'); S.places = await getAll('places'); }
+  try { dbh = await openDB(); S.items = await getAll('items'); S.places = await getAll('places'); S.cats = await getAll('cats'); await migrateCats(); }
   catch { toast('Speicher nicht verfügbar'); }
   render();
   try { const ok = navigator.storage && navigator.storage.persist && await navigator.storage.persist(); $('#persist').textContent = ok ? 'Dauerhafte Speicherung ist aktiviert.' : 'Tipp: Füge die App zum Home-Bildschirm hinzu, damit iOS die Daten dauerhaft behält.'; } catch {}
