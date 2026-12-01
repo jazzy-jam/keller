@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="Keller">
 <meta name="theme-color" content="#2b3a42">
 <link rel="manifest" href="manifest.webmanifest">
@@ -22,7 +22,9 @@
   --head:#1a2328;--kraft2:#3a2f22;
 }}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%}
+html,body{margin:0;min-height:100%}
+html{background:var(--bg)}
+body{min-height:100vh}
 body{background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;overscroll-behavior:none}
 button,input,select,textarea{font:inherit;color:inherit}
 header{position:sticky;top:0;z-index:5;background:var(--head);color:#fff;padding:calc(var(--safe-t) + 10px) 16px 12px}
@@ -65,7 +67,7 @@ h2{font-size:20px;margin:18px 2px 8px}
 .stack{display:grid;gap:8px}
 
 /* Tab-Leiste */
-nav{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding:6px 6px calc(var(--safe-b) + 6px)}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--card);box-shadow:0 120px 0 var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding:6px 6px calc(var(--safe-b) + 6px)}
 nav button{border:0;background:none;display:grid;justify-items:center;gap:2px;font-size:11px;color:var(--muted);padding:4px 0;min-height:48px}
 nav button.on{color:var(--ink)}
 nav svg{width:24px;height:24px}
@@ -98,13 +100,25 @@ details[open] summary::after{content:" －"}
 /* Scanner */
 #scanner{position:fixed;inset:0;z-index:30;background:#000;display:none;flex-direction:column;color:#fff}
 #scanner.on{display:flex}
-#reader{flex:1;width:100%;overflow:hidden;display:flex;align-items:center;justify-content:center;padding-top:calc(var(--safe-t) + 56px)}
-#reader > div,#reader video{max-width:100%}
+#reader{flex:1;position:relative;overflow:hidden;background:#000}
+#cam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#h5live{position:absolute;inset:0;display:none}
+#h5live video{width:100% !important;height:100% !important;object-fit:cover}
+.frame{position:absolute;left:7%;right:7%;top:50%;height:min(170px,30vh);transform:translateY(-50%);border:3px solid #ffffffcc;border-radius:16px;box-shadow:0 0 0 100vmax #00000066;overflow:hidden;transition:border-color .2s,background .2s;pointer-events:none}
+.frame.ok{border-color:#3ecf6e;background:#3ecf6e33}
+.frame.ok .laser{display:none}
+.laser{position:absolute;left:5%;right:5%;height:2px;background:#ff5a4a;box-shadow:0 0 8px #ff5a4a;top:50%;animation:scanline 1.6s ease-in-out infinite alternate}
+@keyframes scanline{from{top:12%}to{top:88%}}
+@media (prefers-reduced-motion:reduce){.laser{animation:none}}
 #reader-file{display:none}
+.status{margin:0;padding:11px 13px;border-radius:12px;background:#1d1d1f;color:#e6e6e6;font-size:15px;line-height:1.4;text-align:left}
+.status.ok{background:#17391f;color:#c4f5d2}
+.status.warn{background:#46300f;color:#ffe1b3}
+.status.err{background:#4a1a16;color:#ffc9c2}
 #scanner .top{position:absolute;top:0;left:0;right:0;z-index:2;padding:calc(var(--safe-t) + 10px) 14px 10px;display:flex;justify-content:space-between;align-items:center;background:linear-gradient(#000a,#0000)}
 #scanner .top button{border:0;background:#fff3;color:#fff;border-radius:999px;padding:9px 16px;min-height:44px}
-#scanner .foot{padding:14px 16px calc(var(--safe-b) + 16px);background:#000;display:grid;gap:10px}
-#scanner .foot p{margin:0;text-align:center;color:#ccc;font-size:14px}
+#scanner .foot{box-shadow:0 120px 0 #000;padding:14px 16px calc(var(--safe-b) + 16px);background:#000;display:grid;gap:10px}
+
 #scanner .row input{flex:1;background:#222;border:1px solid #444;color:#fff;border-radius:12px;padding:11px 12px;font-size:16px}
 
 /* Dialog & Toast */
@@ -225,9 +239,9 @@ details[open] summary::after{content:" －"}
 <!-- SCANNER -->
 <div id="scanner">
   <div class="top"><b>Barcode scannen</b><button data-act="closescan">Schließen</button></div>
-  <div id="reader"></div>
+  <div id="reader"><video id="cam" playsinline muted autoplay></video><div id="h5live"></div><div class="frame" id="frame"><i class="laser"></i></div></div>
   <div class="foot">
-    <p id="scanhint">Halte den Barcode des Kartons in den Rahmen.</p>
+    <p id="scanhint" class="status">Kamera startet …</p>
     <label class="btn kraft full" style="margin:0;font-size:16px">Foto vom Barcode machen<input type="file" id="scanphoto" accept="image/*" capture="environment" hidden></label>
     <div class="row"><input id="manualcode" inputmode="numeric" placeholder="oder Nummer eintippen" autocomplete="off"><button class="btn kraft" data-act="manualcode">OK</button></div>
     <button class="btn full" style="background:#222;border-color:#444;color:#fff" data-act="nobarcode">Ohne Barcode eintragen</button>
@@ -512,64 +526,134 @@ async function savePlace(){
 }
 
 /* ---------- Scanner ---------- */
-let scanner = null, scanBusy = false;
+// Erkennung: 1) eingebauter BarcodeDetector (falls vorhanden), 2) ZXing-WebAssembly (stark bei Strich-Barcodes),
+// 3) Notfall: html5-qrcode. QR-Codes werden bewusst ignoriert, gesucht wird nur der Produkt-Barcode.
+const FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'itf'];
+let detector = null, detTried = false, stream = null, loopT = null, scanStart = 0, warned = false, scanBusy = false, h5 = null;
+const setStatus = (t, kind = '') => { const el = $('#scanhint'); el.textContent = t; el.className = 'status ' + kind; };
+const scannerOpen = () => $('#scanner').classList.contains('on');
+const isProductCode = c => c && !/^https?:|^www\./i.test(c) && !/\s/.test(c);
+function pickCode(res){ return (res || []).map(b => String(b.rawValue || '').trim()).find(isProductCode) || null; }
+
+async function getDetector(){
+  if (detector || detTried) return detector;
+  detTried = true;
+  try {
+    if ('BarcodeDetector' in window) {
+      const sup = await window.BarcodeDetector.getSupportedFormats();
+      if (sup.includes('ean_13')) { detector = new window.BarcodeDetector({ formats: FORMATS.filter(f => sup.includes(f)) }); return detector; }
+    }
+  } catch {}
+  try {
+    const m = await import('https://cdn.jsdelivr.net/npm/barcode-detector@2/pure/+esm');
+    detector = new m.BarcodeDetector({ formats: FORMATS });
+  } catch { detector = null; }
+  return detector;
+}
+function h5lib(){ const L = window.__Html5QrcodeLibrary__ || {}; return { H: window.Html5Qrcode || L.Html5Qrcode, F: window.Html5QrcodeSupportedFormats || L.Html5QrcodeSupportedFormats }; }
+function h5formats(F){ return F ? [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128, F.CODE_39, F.ITF] : undefined; }
+
 async function openScanner(mode){
   S.scanMode = mode; scanBusy = false; $('#manualcode').value = '';
-  $('#scanner').classList.add('on'); $('#scanhint').textContent = 'Kamera startet …';
-  const H = window.Html5Qrcode || (window.__Html5QrcodeLibrary__ || {}).Html5Qrcode;
-  const F = window.Html5QrcodeSupportedFormats || (window.__Html5QrcodeLibrary__ || {}).Html5QrcodeSupportedFormats;
-  if (!H){ $('#scanhint').textContent = 'Scanner konnte nicht geladen werden (keine Verbindung?). Tippe die Nummer unten ein.'; return; }
-  try {
-    scanner = new H('reader', { verbose: false, formatsToSupport: scanFormats(F), experimentalFeatures: { useBarCodeDetectorIfSupported: true } });
-    await scanner.start({ facingMode: 'environment' }, {
-      fps: 10,
-      videoConstraints: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }
-    }, code => onCode(code), () => {});
-    // iPhone Pro: Hauptkamera stellt nah schlecht scharf -> etwas zoomen, damit man mit Abstand scannen kann
-    try {
-      const caps = scanner.getRunningTrackCapabilities();
-      const adv = {};
-      if (caps.zoom && caps.zoom.max >= 2) adv.zoom = 2;
-      if (caps.focusMode && caps.focusMode.includes('continuous')) adv.focusMode = 'continuous';
-      if (Object.keys(adv).length) await scanner.applyVideoConstraints({ advanced: [adv] });
-    } catch {}
-    $('#scanhint').textContent = 'Abstand ca. 25–30 cm, Barcode quer und gut beleuchtet halten. Klappt es nicht: Foto machen.';
-  } catch (e) {
-    $('#scanhint').textContent = 'Kein Kamerazugriff. Erlaube die Kamera in den iPhone-Einstellungen oder tippe die Nummer unten ein.';
-  }
+  $('#frame').classList.remove('ok'); $('#scanner').classList.add('on');
+  setStatus('Scanner wird geladen …');
+  await startLive();
 }
-function scanFormats(F){ return F ? [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128, F.CODE_39, F.ITF, F.QR_CODE] : undefined; }
-async function shrink(file, max){
+async function startLive(){
+  const det = await getDetector();
+  if (!scannerOpen()) return;
+  if (!det) return startH5();
+  setStatus('Kamera startet …');
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
+  } catch {
+    return setStatus('Kein Kamerazugriff. Erlaube die Kamera in den iPhone-Einstellungen. Du kannst auch ein Foto machen oder die Nummer eintippen.', 'err');
+  }
+  if (!scannerOpen()) return stopLive();
+  const v = $('#cam'); v.style.display = ''; v.srcObject = stream;
+  try { await v.play(); } catch {}
+  tuneTrack(stream.getVideoTracks()[0]);
+  setStatus('Suche Barcode … Halte den Strich-Barcode quer in den Rahmen, Abstand ca. 25–30 cm.');
+  scanStart = Date.now(); warned = false; tick();
+}
+async function tuneTrack(track){
+  // iPhone Pro: Hauptkamera stellt nah schlecht scharf -> leicht zoomen, damit man mit Abstand scannen kann
+  try {
+    const c = track.getCapabilities ? track.getCapabilities() : {}; const adv = {};
+    if (c.zoom && c.zoom.max >= 2) adv.zoom = 2;
+    if (c.focusMode && c.focusMode.includes('continuous')) adv.focusMode = 'continuous';
+    if (Object.keys(adv).length) await track.applyConstraints({ advanced: [adv] });
+  } catch {}
+}
+async function tick(){
+  if (!stream || scanBusy) return;
+  const v = $('#cam');
+  if (v.readyState >= 2 && v.videoWidth) {
+    try { const hit = pickCode(await detector.detect(v)); if (hit) return found(hit); } catch {}
+  }
+  if (!warned && Date.now() - scanStart > 7000) { warned = true; setStatus('Noch kein Barcode erkannt. Halte ihn gerader und etwas weiter weg, achte auf gutes Licht. Oder mach ein Foto.', 'warn'); }
+  loopT = setTimeout(tick, 120);
+}
+function stopLive(){
+  clearTimeout(loopT); loopT = null;
+  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+  const v = $('#cam'); v.srcObject = null;
+}
+async function startH5(){
+  const { H, F } = h5lib();
+  if (!H) return setStatus('Der Scanner konnte nicht geladen werden (keine Internetverbindung?). Tippe die Nummer unter dem Barcode ein.', 'err');
+  $('#cam').style.display = 'none'; $('#h5live').style.display = 'block';
+  try {
+    h5 = new H('h5live', { verbose: false, formatsToSupport: h5formats(F) });
+    await h5.start({ facingMode: 'environment' }, { fps: 10, videoConstraints: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } } }, c => { if (isProductCode(c)) found(c); }, () => {});
+    setStatus('Suche Barcode … Halte den Strich-Barcode quer in den Rahmen, Abstand ca. 25–30 cm.');
+    scanStart = Date.now(); warned = false;
+    const w = setInterval(() => { if (!h5 || scanBusy) return clearInterval(w); if (Date.now() - scanStart > 7000) { clearInterval(w); setStatus('Noch kein Barcode erkannt. Halte ihn gerader und etwas weiter weg, achte auf gutes Licht. Oder mach ein Foto.', 'warn'); } }, 1000);
+  } catch { setStatus('Kein Kamerazugriff. Erlaube die Kamera in den iPhone-Einstellungen. Du kannst auch ein Foto machen oder die Nummer eintippen.', 'err'); }
+}
+async function stopH5(){ if (h5) { try { await h5.stop(); } catch {} try { h5.clear(); } catch {} h5 = null; } $('#h5live').style.display = 'none'; }
+async function closeScanner(){ $('#scanner').classList.remove('on'); stopLive(); await stopH5(); }
+
+async function found(code){
+  if (scanBusy) return; scanBusy = true;
+  stopLive(); await stopH5();
+  $('#frame').classList.add('ok'); setStatus('Erkannt: ' + code, 'ok');
+  if (navigator.vibrate) navigator.vibrate(60);
+  await new Promise(r => setTimeout(r, 700));
+  onCode(code);
+}
+
+async function toCanvas(file, max){
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
     const k = Math.min(1, max / Math.max(img.width, img.height));
     const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.92));
-    return new File([blob], 'scan.jpg', { type: 'image/jpeg' });
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); return c;
   } finally { URL.revokeObjectURL(url); }
 }
 async function scanPhoto(file){
-  const H = window.Html5Qrcode || (window.__Html5QrcodeLibrary__ || {}).Html5Qrcode;
-  const F = window.Html5QrcodeSupportedFormats || (window.__Html5QrcodeLibrary__ || {}).Html5QrcodeSupportedFormats;
-  if (!H) { toast('Scanner nicht geladen. Bitte Nummer eintippen.'); return; }
-  $('#scanhint').textContent = 'Lese Barcode aus dem Foto …';
-  if (scanner) { try { await scanner.stop(); } catch {} try { scanner.clear(); } catch {} scanner = null; }
-  const reader = new H('reader-file', { verbose: false, formatsToSupport: scanFormats(F) });
+  if (scanBusy) return;
+  stopLive(); await stopH5();
+  setStatus('Lese Barcode aus dem Foto …');
+  const det = await getDetector(); const { H, F } = h5lib();
   for (const size of [1600, 1100, 2400]) {
-    try { const code = await reader.scanFile(await shrink(file, size), false); if (code) { try { reader.clear(); } catch {} return onCode(code); } } catch {}
+    let canvas; try { canvas = await toCanvas(file, size); } catch { break; }
+    try {
+      if (det) { const hit = pickCode(await det.detect(canvas)); if (hit) return found(hit); }
+      else if (H) {
+        const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.92));
+        const reader = new H('reader-file', { verbose: false, formatsToSupport: h5formats(F) });
+        try { const c = await reader.scanFile(new File([blob], 'scan.jpg', { type: 'image/jpeg' }), false); if (isProductCode(c)) return found(c); } catch {} finally { try { reader.clear(); } catch {} }
+      }
+    } catch {}
   }
-  try { reader.clear(); } catch {}
-  $('#scanhint').textContent = 'Im Foto wurde kein Barcode erkannt. Versuch es mit etwas mehr Abstand und ohne Spiegelung, oder tippe die Nummer unter dem Barcode ein.';
+  await startLive();
+  setStatus('Barcode konnte nicht erkannt werden. Fotografiere nur den Strich-Barcode, gerade, scharf und ohne Spiegelung. Oder tippe die Ziffern darunter ein.', 'err');
 }
-async function closeScanner(){
-  $('#scanner').classList.remove('on');
-  if (scanner){ try { await scanner.stop(); } catch {} try { scanner.clear(); } catch {} scanner = null; }
-}
+
 async function onCode(code){
-  if (scanBusy) return; scanBusy = true; code = String(code).trim();
-  if (navigator.vibrate) navigator.vibrate(60);
+  code = String(code).trim();
   await closeScanner();
   if (S.scanMode === 'field'){ $('#f-barcode').value = code; updateSugg(); runLookup(code); return; }
   const dup = S.items.find(i => i.barcode === code);
@@ -674,6 +758,7 @@ $('#sheet-place').addEventListener('click', e => { if (e.target.closest('[data-a
 $('#q').addEventListener('input', e => { S.q = e.target.value; renderLager(); });
 $('#placefilter').addEventListener('change', e => { S.place = e.target.value; renderLager(); });
 $('#f-name').addEventListener('input', updateSugg);
+$('#f-barcode').addEventListener('change', e => { const c = e.target.value.trim(); if (/^\d{8,14}$/.test(c)) runLookup(c); });
 $('#f-cat').addEventListener('input', updateSugg);
 $('#f-place').addEventListener('change', e => { if (e.target.value === '__new') { e.target.value = ''; S.placeReturn = true; openPlace(null); } });
 $('#f-photo').addEventListener('change', async e => { const f = e.target.files[0]; if (f) { try { setPhoto(await readPhoto(f)); } catch { toast('Foto konnte nicht gelesen werden'); } } e.target.value = ''; });
@@ -686,7 +771,11 @@ $('#importfile').addEventListener('change', e => { const f = e.target.files[0]; 
   catch { toast('Speicher nicht verfügbar'); }
   render();
   try { const ok = navigator.storage && navigator.storage.persist && await navigator.storage.persist(); $('#persist').textContent = ok ? 'Dauerhafte Speicherung ist aktiviert.' : 'Tipp: Füge die App zum Home-Bildschirm hinzu, damit iOS die Daten dauerhaft behält.'; } catch {}
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator) {
+    const hadCtrl = !!navigator.serviceWorker.controller; let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadCtrl && !reloaded) { reloaded = true; location.reload(); } });
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {});
+  }
 })();
 }
 </script>
