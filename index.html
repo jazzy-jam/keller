@@ -98,8 +98,9 @@ details[open] summary::after{content:" －"}
 /* Scanner */
 #scanner{position:fixed;inset:0;z-index:30;background:#000;display:none;flex-direction:column;color:#fff}
 #scanner.on{display:flex}
-#reader{flex:1;width:100%;overflow:hidden}
-#reader video{object-fit:cover !important;width:100% !important;height:100% !important}
+#reader{flex:1;width:100%;overflow:hidden;display:flex;align-items:center;justify-content:center;padding-top:calc(var(--safe-t) + 56px)}
+#reader > div,#reader video{max-width:100%}
+#reader-file{display:none}
 #scanner .top{position:absolute;top:0;left:0;right:0;z-index:2;padding:calc(var(--safe-t) + 10px) 14px 10px;display:flex;justify-content:space-between;align-items:center;background:linear-gradient(#000a,#0000)}
 #scanner .top button{border:0;background:#fff3;color:#fff;border-radius:999px;padding:9px 16px;min-height:44px}
 #scanner .foot{padding:14px 16px calc(var(--safe-b) + 16px);background:#000;display:grid;gap:10px}
@@ -227,11 +228,13 @@ details[open] summary::after{content:" －"}
   <div id="reader"></div>
   <div class="foot">
     <p id="scanhint">Halte den Barcode des Kartons in den Rahmen.</p>
+    <label class="btn kraft full" style="margin:0;font-size:16px">Foto vom Barcode machen<input type="file" id="scanphoto" accept="image/*" capture="environment" hidden></label>
     <div class="row"><input id="manualcode" inputmode="numeric" placeholder="oder Nummer eintippen" autocomplete="off"><button class="btn kraft" data-act="manualcode">OK</button></div>
     <button class="btn full" style="background:#222;border-color:#444;color:#fff" data-act="nobarcode">Ohne Barcode eintragen</button>
   </div>
 </div>
 
+<div id="reader-file"></div>
 <div id="dlg"><div class="box"><h3 id="dlg-t"></h3><p id="dlg-p"></p><div class="stack" id="dlg-b"></div></div></div>
 <div id="toast"></div>
 
@@ -517,12 +520,48 @@ async function openScanner(mode){
   const F = window.Html5QrcodeSupportedFormats || (window.__Html5QrcodeLibrary__ || {}).Html5QrcodeSupportedFormats;
   if (!H){ $('#scanhint').textContent = 'Scanner konnte nicht geladen werden (keine Verbindung?). Tippe die Nummer unten ein.'; return; }
   try {
-    scanner = new H('reader', { verbose: false, formatsToSupport: F ? [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128, F.CODE_39, F.ITF, F.QR_CODE] : undefined, experimentalFeatures: { useBarCodeDetectorIfSupported: true } });
-    await scanner.start({ facingMode: 'environment' }, { fps: 12, qrbox: (w, h) => ({ width: Math.floor(Math.min(w * 0.85, 360)), height: Math.floor(Math.min(h * 0.35, 170)) }) }, code => onCode(code), () => {});
-    $('#scanhint').textContent = 'Halte den Barcode des Kartons in den Rahmen.';
+    scanner = new H('reader', { verbose: false, formatsToSupport: scanFormats(F), experimentalFeatures: { useBarCodeDetectorIfSupported: true } });
+    await scanner.start({ facingMode: 'environment' }, {
+      fps: 10,
+      videoConstraints: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }
+    }, code => onCode(code), () => {});
+    // iPhone Pro: Hauptkamera stellt nah schlecht scharf -> etwas zoomen, damit man mit Abstand scannen kann
+    try {
+      const caps = scanner.getRunningTrackCapabilities();
+      const adv = {};
+      if (caps.zoom && caps.zoom.max >= 2) adv.zoom = 2;
+      if (caps.focusMode && caps.focusMode.includes('continuous')) adv.focusMode = 'continuous';
+      if (Object.keys(adv).length) await scanner.applyVideoConstraints({ advanced: [adv] });
+    } catch {}
+    $('#scanhint').textContent = 'Abstand ca. 25–30 cm, Barcode quer und gut beleuchtet halten. Klappt es nicht: Foto machen.';
   } catch (e) {
     $('#scanhint').textContent = 'Kein Kamerazugriff. Erlaube die Kamera in den iPhone-Einstellungen oder tippe die Nummer unten ein.';
   }
+}
+function scanFormats(F){ return F ? [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128, F.CODE_39, F.ITF, F.QR_CODE] : undefined; }
+async function shrink(file, max){
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+    const k = Math.min(1, max / Math.max(img.width, img.height));
+    const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.92));
+    return new File([blob], 'scan.jpg', { type: 'image/jpeg' });
+  } finally { URL.revokeObjectURL(url); }
+}
+async function scanPhoto(file){
+  const H = window.Html5Qrcode || (window.__Html5QrcodeLibrary__ || {}).Html5Qrcode;
+  const F = window.Html5QrcodeSupportedFormats || (window.__Html5QrcodeLibrary__ || {}).Html5QrcodeSupportedFormats;
+  if (!H) { toast('Scanner nicht geladen. Bitte Nummer eintippen.'); return; }
+  $('#scanhint').textContent = 'Lese Barcode aus dem Foto …';
+  if (scanner) { try { await scanner.stop(); } catch {} try { scanner.clear(); } catch {} scanner = null; }
+  const reader = new H('reader-file', { verbose: false, formatsToSupport: scanFormats(F) });
+  for (const size of [1600, 1100, 2400]) {
+    try { const code = await reader.scanFile(await shrink(file, size), false); if (code) { try { reader.clear(); } catch {} return onCode(code); } } catch {}
+  }
+  try { reader.clear(); } catch {}
+  $('#scanhint').textContent = 'Im Foto wurde kein Barcode erkannt. Versuch es mit etwas mehr Abstand und ohne Spiegelung, oder tippe die Nummer unter dem Barcode ein.';
 }
 async function closeScanner(){
   $('#scanner').classList.remove('on');
@@ -638,6 +677,7 @@ $('#f-name').addEventListener('input', updateSugg);
 $('#f-cat').addEventListener('input', updateSugg);
 $('#f-place').addEventListener('change', e => { if (e.target.value === '__new') { e.target.value = ''; S.placeReturn = true; openPlace(null); } });
 $('#f-photo').addEventListener('change', async e => { const f = e.target.files[0]; if (f) { try { setPhoto(await readPhoto(f)); } catch { toast('Foto konnte nicht gelesen werden'); } } e.target.value = ''; });
+$('#scanphoto').addEventListener('change', e => { const f = e.target.files[0]; if (f) scanPhoto(f); e.target.value = ''; });
 $('#importfile').addEventListener('change', e => { const f = e.target.files[0]; if (f) importData(f); e.target.value = ''; });
 
 /* ---------- Start ---------- */
