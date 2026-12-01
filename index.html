@@ -74,7 +74,22 @@ nav svg{width:24px;height:24px}
 nav .scan{position:relative;top:-18px}
 nav .scan span{width:62px;height:62px;border-radius:50%;background:var(--kraft);display:grid;place-items:center;box-shadow:0 4px 14px rgba(0,0,0,.25);color:#1f272c}
 nav .scan svg{width:30px;height:30px}
-.fab{position:fixed;right:18px;bottom:calc(var(--safe-b) + 92px);z-index:6;width:54px;height:54px;border-radius:50%;border:0;background:var(--head);color:#fff;font-size:30px;line-height:1;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.scanbig{min-height:52px;font-size:17px;margin-bottom:14px}
+.scanbig svg{width:22px;height:22px}
+.photo.has input{display:none}
+.photo.has{border-style:solid;background:#000}
+.photo img{object-fit:contain !important}
+#photoacts{margin-top:8px}
+#photoacts[hidden]{display:none}
+#photoacts .btn{flex:1;padding:0 8px;font-size:15px}
+/* Zuschneiden */
+#crop-stage{position:relative;width:min(100%,460px);aspect-ratio:1;margin:0 auto;overflow:hidden;background:#000;border-radius:14px;touch-action:none;user-select:none;-webkit-user-select:none}
+#crop-stage canvas{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none}
+#crop-stage .grid{position:absolute;inset:0;pointer-events:none;border:2px solid #fffd;border-radius:14px;
+  background:linear-gradient(#fff5,#fff5) 33.33% 0/1px 100% no-repeat,linear-gradient(#fff5,#fff5) 66.66% 0/1px 100% no-repeat,linear-gradient(#fff5,#fff5) 0 33.33%/100% 1px no-repeat,linear-gradient(#fff5,#fff5) 0 66.66%/100% 1px no-repeat}
+.cropctl{display:flex;gap:12px;align-items:center;max-width:460px;margin:16px auto 0}
+.cropctl input[type=range]{flex:1;accent-color:var(--kraft);height:44px}
+.crophint{text-align:center;color:var(--muted);font-size:14px;margin:12px 0 0}
 
 /* Sheets (Vollbild-Formulare) */
 .sheet{position:fixed;inset:0;z-index:20;background:var(--bg);display:none;flex-direction:column}
@@ -185,12 +200,11 @@ details[open] summary::after{content:" －"}
   </section>
 </main>
 
-<button class="fab" id="fab" data-act="newitem" aria-label="Eintrag ohne Barcode hinzufügen">+</button>
 
 <nav id="tabs">
   <button data-tab="lager" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 8l9-5 9 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M8 21v-8h8v8"/></svg>Lager</button>
   <button data-tab="orte"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Orte</button>
-  <button class="scan" data-act="scan" aria-label="Barcode scannen"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M8 8v8M11 8v8M14 8v8M17 8v8"/></svg></span></button>
+  <button class="scan" data-act="newitem" aria-label="Neuer Eintrag"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></button>
   <button data-tab="ordnen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M17.5 14v7M14 17.5h7"/></svg>Ordnen</button>
   <button data-tab="mehr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Statistik</button>
 </nav>
@@ -199,7 +213,9 @@ details[open] summary::after{content:" －"}
 <div class="sheet" id="sheet-item">
   <div class="bar"><button data-act="closeitem">Abbrechen</button><b id="itemtitle">Neuer Eintrag</b><button class="save" data-act="saveitem">Sichern</button></div>
   <div class="body">
+    <button class="btn kraft full scanbig" data-act="scanfield"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M8 8v8M11 8v8M14 8v8M17 8v8"/></svg>Barcode scannen</button>
     <div class="photo" id="photobox"><span>Foto aufnehmen (optional)</span><input type="file" id="f-photo" accept="image/*"></div>
+    <div class="row" id="photoacts" hidden><label class="btn" style="margin:0;color:var(--ink)">Neues Foto<input type="file" id="f-photo2" accept="image/*" hidden></label><button class="btn" data-act="cropphoto">Zuschneiden</button><button class="btn danger" data-act="rmphoto">Entfernen</button></div>
     <label for="f-name">Name *</label>
     <input type="text" id="f-name" placeholder="z. B. Karton PC-Gehäuse" autocomplete="off">
     <div class="lookup" id="f-lookup"></div>
@@ -220,6 +236,17 @@ details[open] summary::after{content:" －"}
       <label for="f-notes">Notiz</label><textarea id="f-notes" placeholder="z. B. Styropor-Einlagen sind mit drin"></textarea>
     </details>
     <div style="margin-top:24px"><button class="btn danger full" id="delbtn" data-act="delitem">Eintrag löschen</button></div>
+  </div>
+</div>
+
+<!-- FOTO ZUSCHNEIDEN -->
+<div class="sheet" id="sheet-crop" style="z-index:25">
+  <div class="bar"><button data-act="cropcancel">Abbrechen</button><b>Foto zuschneiden</b><button class="save" data-act="cropdone">Fertig</button></div>
+  <div class="body">
+    <div id="crop-stage"><canvas id="crop-canvas"></canvas><div class="grid"></div></div>
+    <p class="crophint">Mit einem Finger verschieben, mit zwei Fingern zoomen.</p>
+    <div class="cropctl"><span aria-hidden="true">−</span><input type="range" id="crop-zoom" min="1" max="4" step="0.01" value="1" aria-label="Zoom"><span aria-hidden="true">＋</span></div>
+    <div class="cropctl"><button class="btn full" data-act="croprotate">Um 90° drehen</button></div>
   </div>
 </div>
 
@@ -244,7 +271,6 @@ details[open] summary::after{content:" －"}
     <p id="scanhint" class="status">Kamera startet …</p>
     <label class="btn kraft full" style="margin:0;font-size:16px">Foto vom Barcode machen<input type="file" id="scanphoto" accept="image/*" capture="environment" hidden></label>
     <div class="row"><input id="manualcode" inputmode="numeric" placeholder="oder Nummer eintippen" autocomplete="off"><button class="btn kraft" data-act="manualcode">OK</button></div>
-    <button class="btn full" style="background:#222;border-color:#444;color:#fff" data-act="nobarcode">Ohne Barcode eintragen</button>
   </div>
 </div>
 
@@ -347,7 +373,6 @@ function setTab(t){
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + t));
   document.querySelectorAll('nav [data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
   $('#title').textContent = TITLES[t][0]; $('#subtitle').textContent = TITLES[t][1];
-  $('#fab').style.display = t === 'lager' ? '' : 'none';
   render(); window.scrollTo(0, 0);
 }
 function thumb(i){ return i.photo ? `<span class="thumb"><img src="${i.photo}" alt=""></span>` : `<span class="thumb">${esc((i.name || '?')[0].toUpperCase())}</span>`; }
@@ -366,7 +391,7 @@ function renderLager(){
     (!q || norm([i.name, i.brand, i.notes, i.barcode, i.category, placeName(i.placeId)].join(' ')).includes(q))
   ).sort((a,b) => a.name.localeCompare(b.name, 'de'));
   $('#count').textContent = `${list.length} ${list.length === 1 ? 'Eintrag' : 'Einträge'}`;
-  if (!S.items.length){ $('#list').innerHTML = `<div class="empty"><b>Noch leer</b>Tippe unten auf den Scan-Knopf, um einen Karton zu erfassen, oder auf ＋ für Dinge ohne Barcode.</div>`; return; }
+  if (!S.items.length){ $('#list').innerHTML = `<div class="empty"><b>Noch leer</b>Tippe unten in der Mitte auf ＋, um etwas einzutragen. Hat es einen Barcode, kannst du ihn im Formular scannen.</div>`; return; }
   $('#list').innerHTML = list.length ? list.map(i => `<button class="item" data-open="${esc(i.id)}">${thumb(i)}<span style="flex:1"><b>${esc(i.name)}${i.qty > 1 ? ' ×' + esc(i.qty) : ''}</b><small>${esc(i.category || 'Ohne Kategorie')} · ${esc(placeName(i.placeId) || 'Ohne Ort')}</small></span></button>`).join('')
     : `<div class="empty"><b>Nichts gefunden</b>Ändere die Suche oder die Filter.</div>`;
 }
@@ -455,7 +480,12 @@ function fillPlaceSelect(sel){
   $('#f-place').innerHTML = `<option value="">Kein Ort</option>` + S.places.slice().sort((a,b) => a.name.localeCompare(b.name, 'de')).map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('') + `<option value="__new">＋ Neuer Ort …</option>`;
   $('#f-place').value = sel || '';
 }
-function setPhoto(src){ S.photo = src; $('#photobox').querySelector('span,img')?.remove(); const el = src ? Object.assign(document.createElement('img'), {src, alt:''}) : Object.assign(document.createElement('span'), {textContent:'Foto aufnehmen (optional)'}); $('#photobox').prepend(el); }
+function setPhoto(src){
+  S.photo = src || null; const box = $('#photobox');
+  box.querySelector('span,img')?.remove();
+  const el = src ? Object.assign(document.createElement('img'), {src, alt:''}) : Object.assign(document.createElement('span'), {textContent:'Foto aufnehmen (optional)'});
+  box.prepend(el); box.classList.toggle('has', !!src); $('#photoacts').hidden = !src;
+}
 function updateSugg(){
   const s = suggest($('#f-name').value, $('#f-barcode').value, $('#f-brand').value + ' ' + (S.lookupExtra || '')).filter(c => norm(c) !== norm($('#f-cat').value));
   $('#f-sugg').innerHTML = s.map(c => `<button class="chip sugg" data-sugg="${esc(c)}">${esc(c)}</button>`).join('');
@@ -497,15 +527,68 @@ async function saveItem(){
   const i = S.items.findIndex(x => x.id === it.id); if (i >= 0) S.items[i] = it; else S.items.push(it);
   S.lastPlace = placeId; $('#sheet-item').classList.remove('on'); render(); toast('Gesichert');
 }
-async function readPhoto(file){
-  const url = URL.createObjectURL(file);
+/* ---------- Foto zuschneiden (quadratisch) ---------- */
+const CR = { src: null, scale: 1, base: 1, x: 0, y: 0, size: 0, ptrs: new Map(), pinch: null };
+function loadImg(url){ return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; }); }
+async function fileToCanvas(fileOrUrl, max = 2000){
+  const url = typeof fileOrUrl === 'string' ? fileOrUrl : URL.createObjectURL(fileOrUrl);
   try {
-    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
-    const max = 900, k = Math.min(1, max / Math.max(img.width, img.height));
+    const img = await loadImg(url); const k = Math.min(1, max / Math.max(img.width, img.height));
     const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    return c.toDataURL('image/jpeg', 0.72);
-  } finally { URL.revokeObjectURL(url); }
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); return c;
+  } finally { if (typeof fileOrUrl !== 'string') URL.revokeObjectURL(url); }
+}
+async function openCrop(fileOrUrl){
+  try { CR.src = await fileToCanvas(fileOrUrl); } catch { toast('Foto konnte nicht gelesen werden'); return; }
+  $('#sheet-crop').classList.add('on');
+  requestAnimationFrame(() => { resetCrop(); });
+}
+function resetCrop(){
+  const st = $('#crop-stage'); CR.size = st.clientWidth;
+  const cv = $('#crop-canvas'); cv.width = CR.src.width; cv.height = CR.src.height; cv.getContext('2d').drawImage(CR.src, 0, 0);
+  CR.base = Math.max(CR.size / CR.src.width, CR.size / CR.src.height);
+  CR.scale = CR.base; $('#crop-zoom').value = 1;
+  CR.x = (CR.size - CR.src.width * CR.scale) / 2; CR.y = (CR.size - CR.src.height * CR.scale) / 2;
+  drawCrop();
+}
+function clampCrop(){
+  const w = CR.src.width * CR.scale, h = CR.src.height * CR.scale;
+  CR.x = Math.min(0, Math.max(CR.size - w, CR.x)); CR.y = Math.min(0, Math.max(CR.size - h, CR.y));
+}
+function drawCrop(){ clampCrop(); $('#crop-canvas').style.transform = `translate(${CR.x}px,${CR.y}px) scale(${CR.scale})`; }
+function zoomTo(newScale, cx, cy){
+  newScale = Math.min(CR.base * 4, Math.max(CR.base, newScale));
+  CR.x = cx - (cx - CR.x) * newScale / CR.scale; CR.y = cy - (cy - CR.y) * newScale / CR.scale;
+  CR.scale = newScale; $('#crop-zoom').value = (CR.scale / CR.base).toFixed(2); drawCrop();
+}
+function rotateCrop(){
+  const s = CR.src, c = document.createElement('canvas'); c.width = s.height; c.height = s.width;
+  const g = c.getContext('2d'); g.translate(c.width, 0); g.rotate(Math.PI / 2); g.drawImage(s, 0, 0);
+  CR.src = c; resetCrop();
+}
+function finishCrop(){
+  const out = document.createElement('canvas'); out.width = out.height = 900;
+  const sx = -CR.x / CR.scale, sy = -CR.y / CR.scale, sw = CR.size / CR.scale;
+  out.getContext('2d').drawImage(CR.src, sx, sy, sw, sw, 0, 0, 900, 900);
+  setPhoto(out.toDataURL('image/jpeg', 0.78)); $('#sheet-crop').classList.remove('on'); CR.src = null;
+}
+{
+  const st = $('#crop-stage');
+  const pos = e => { const r = st.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  st.addEventListener('pointerdown', e => { st.setPointerCapture(e.pointerId); CR.ptrs.set(e.pointerId, pos(e)); CR.pinch = null; });
+  st.addEventListener('pointermove', e => {
+    if (!CR.ptrs.has(e.pointerId) || !CR.src) return;
+    const prev = CR.ptrs.get(e.pointerId), cur = pos(e); CR.ptrs.set(e.pointerId, cur);
+    if (CR.ptrs.size === 1) { CR.x += cur.x - prev.x; CR.y += cur.y - prev.y; drawCrop(); }
+    else if (CR.ptrs.size === 2) {
+      const [a, b] = [...CR.ptrs.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+      if (CR.pinch) { CR.x += mx - CR.pinch.mx; CR.y += my - CR.pinch.my; zoomTo(CR.scale * d / CR.pinch.d, mx, my); }
+      CR.pinch = { d, mx, my };
+    }
+  });
+  const up = e => { CR.ptrs.delete(e.pointerId); CR.pinch = null; };
+  st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up);
+  $('#crop-zoom').addEventListener('input', e => { if (CR.src) zoomTo(CR.base * parseFloat(e.target.value), CR.size / 2, CR.size / 2); });
 }
 
 /* ---------- Orte ---------- */
@@ -655,7 +738,15 @@ async function scanPhoto(file){
 async function onCode(code){
   code = String(code).trim();
   await closeScanner();
-  if (S.scanMode === 'field'){ $('#f-barcode').value = code; updateSugg(); runLookup(code); return; }
+  if (S.scanMode === 'field'){
+    const dup = S.items.find(i => i.barcode === code && (!S.editing || i.id !== S.editing.id));
+    if (dup){
+      const a = await ask('Schon im Lager', `„${dup.name}“ (${placeName(dup.placeId) || 'ohne Ort'}) hat diesen Barcode bereits.`, [['Vorhandenen Eintrag öffnen', 'open', 'pri'], ['Trotzdem hier übernehmen', 'new'], ['Abbrechen', null]]);
+      if (a === 'open') return openItem(dup);
+      if (a !== 'new') return;
+    }
+    $('#f-barcode').value = code; updateSugg(); runLookup(code); return;
+  }
   const dup = S.items.find(i => i.barcode === code);
   if (dup){
     const a = await ask('Schon im Lager', `„${dup.name}“ (${placeName(dup.placeId) || 'ohne Ort'}) hat diesen Barcode bereits.`, [['Eintrag öffnen', 'open', 'pri'], ['Trotzdem neu anlegen', 'new'], ['Abbrechen', null]]);
@@ -712,7 +803,11 @@ document.addEventListener('click', async e => {
     case 'closescan': return closeScanner();
     case 'manualcode': { const c = $('#manualcode').value.replace(/\s/g, ''); if (c) onCode(c); return; }
     case 'newitem': return openItem(null);
-    case 'nobarcode': await closeScanner(); return openItem(null);
+    case 'cropphoto': return S.photo && openCrop(S.photo);
+    case 'rmphoto': return setPhoto(null);
+    case 'croprotate': return CR.src && rotateCrop();
+    case 'cropdone': return CR.src && finishCrop();
+    case 'cropcancel': CR.src = null; return $('#sheet-crop').classList.remove('on');
     case 'gocat': S.cat = t.dataset.v; S.place = ''; S.q = ''; $('#q').value = ''; return setTab('lager');
     case 'goplace': S.place = t.dataset.v; S.cat = ''; S.q = ''; $('#q').value = ''; return setTab('lager');
     case 'closeitem': return $('#sheet-item').classList.remove('on');
@@ -761,7 +856,7 @@ $('#f-name').addEventListener('input', updateSugg);
 $('#f-barcode').addEventListener('change', e => { const c = e.target.value.trim(); if (/^\d{8,14}$/.test(c)) runLookup(c); });
 $('#f-cat').addEventListener('input', updateSugg);
 $('#f-place').addEventListener('change', e => { if (e.target.value === '__new') { e.target.value = ''; S.placeReturn = true; openPlace(null); } });
-$('#f-photo').addEventListener('change', async e => { const f = e.target.files[0]; if (f) { try { setPhoto(await readPhoto(f)); } catch { toast('Foto konnte nicht gelesen werden'); } } e.target.value = ''; });
+for (const id of ['#f-photo', '#f-photo2']) $(id).addEventListener('change', e => { const f = e.target.files[0]; if (f) openCrop(f); e.target.value = ''; });
 $('#scanphoto').addEventListener('change', e => { const f = e.target.files[0]; if (f) scanPhoto(f); e.target.value = ''; });
 $('#importfile').addEventListener('change', e => { const f = e.target.files[0]; if (f) importData(f); e.target.value = ''; });
 
