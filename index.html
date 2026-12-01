@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Keller">
+<meta name="theme-color" content="#2b3a42">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Kellerkatalog</title>
+<style>
+:root{
+  --bg:#f3f1ed;--card:#fff;--ink:#1f272c;--muted:#6b7378;--line:#e2ded7;
+  --head:#2b3a42;--kraft:#c99a62;--kraft2:#f1e3cf;--danger:#b3412e;
+  --safe-t:env(safe-area-inset-top);--safe-b:env(safe-area-inset-bottom);
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#121618;--card:#1c2226;--ink:#eef0f1;--muted:#98a2a8;--line:#2c3439;
+  --head:#1a2328;--kraft2:#3a2f22;
+}}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;overscroll-behavior:none}
+button,input,select,textarea{font:inherit;color:inherit}
+header{position:sticky;top:0;z-index:5;background:var(--head);color:#fff;padding:calc(var(--safe-t) + 10px) 16px 12px}
+header h1{margin:0;font-size:28px;line-height:1.1;font-weight:750;letter-spacing:-.01em}
+header p{margin:2px 0 0;color:#c7d0d4;font-size:14px}
+main{padding:12px 16px calc(var(--safe-b) + 96px)}
+.view{display:none}.view.on{display:block}
+
+/* Suche & Filter */
+.search{width:100%;padding:11px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);font-size:16px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:10px 0 4px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:7px 13px;font-size:14px;white-space:nowrap}
+.chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip.sugg{background:var(--kraft2);border-color:var(--kraft)}
+.row{display:flex;gap:8px;align-items:center}
+select{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);font-size:16px;-webkit-appearance:none;appearance:none}
+.count{color:var(--muted);font-size:14px;margin:10px 2px 6px}
+
+/* Liste */
+.list{display:grid;gap:8px}
+.item{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;text-align:left;width:100%}
+.thumb{flex:none;width:54px;height:54px;border-radius:10px;background:var(--kraft2);display:grid;place-items:center;font-weight:700;color:var(--kraft);font-size:22px;overflow:hidden}
+.thumb img{width:100%;height:100%;object-fit:cover}
+.item b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item small{display:block;color:var(--muted);font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.empty{text-align:center;color:var(--muted);padding:40px 16px}
+.empty b{display:block;color:var(--ink);font-size:18px;margin-bottom:6px}
+
+/* Karten / Abschnitte */
+h2{font-size:20px;margin:18px 2px 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
+.card h3{margin:0 0 4px;font-size:17px}
+.card p{margin:4px 0;color:var(--muted);font-size:14.5px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:600}
+.btn.pri{background:var(--head);color:#fff;border-color:var(--head)}
+.btn.kraft{background:var(--kraft);color:#1f272c;border-color:var(--kraft)}
+.btn.danger{color:var(--danger)}
+.btn.full{width:100%}
+.stack{display:grid;gap:8px}
+
+/* Tab-Leiste */
+nav{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding:6px 6px calc(var(--safe-b) + 6px)}
+nav button{border:0;background:none;display:grid;justify-items:center;gap:2px;font-size:11px;color:var(--muted);padding:4px 0;min-height:48px}
+nav button.on{color:var(--ink)}
+nav svg{width:24px;height:24px}
+nav .scan{position:relative;top:-18px}
+nav .scan span{width:62px;height:62px;border-radius:50%;background:var(--kraft);display:grid;place-items:center;box-shadow:0 4px 14px rgba(0,0,0,.25);color:#1f272c}
+nav .scan svg{width:30px;height:30px}
+.fab{position:fixed;right:18px;bottom:calc(var(--safe-b) + 92px);z-index:6;width:54px;height:54px;border-radius:50%;border:0;background:var(--head);color:#fff;font-size:30px;line-height:1;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+
+/* Sheets (Vollbild-Formulare) */
+.sheet{position:fixed;inset:0;z-index:20;background:var(--bg);display:none;flex-direction:column}
+.sheet.on{display:flex}
+.sheet .bar{display:flex;align-items:center;justify-content:space-between;padding:calc(var(--safe-t) + 8px) 8px 8px;border-bottom:1px solid var(--line);background:var(--card)}
+.sheet .bar b{font-size:17px}
+.sheet .bar button{border:0;background:none;padding:10px 12px;font-size:16px;color:var(--ink);min-height:44px}
+.sheet .bar .save{font-weight:700;color:var(--kraft)}
+.sheet .body{flex:1;overflow-y:auto;padding:14px 16px calc(var(--safe-b) + 30px)}
+label{display:block;font-size:13.5px;color:var(--muted);margin:14px 2px 5px}
+input[type=text],input[type=number],input[type=date],textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);font-size:16px}
+textarea{min-height:84px;resize:vertical}
+.photo{display:grid;place-items:center;height:170px;border:1.5px dashed var(--kraft);border-radius:14px;background:var(--kraft2);color:var(--muted);overflow:hidden;position:relative}
+.photo img{width:100%;height:100%;object-fit:cover}
+.photo input{position:absolute;inset:0;opacity:0}
+.lookup{font-size:14px;color:var(--muted);margin:6px 2px 0;min-height:20px}
+details{margin-top:18px;border-top:1px solid var(--line);padding-top:6px}
+summary{font-weight:600;padding:10px 2px;min-height:44px;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::after{content:" ＋";color:var(--muted)}
+details[open] summary::after{content:" －"}
+
+/* Scanner */
+#scanner{position:fixed;inset:0;z-index:30;background:#000;display:none;flex-direction:column;color:#fff}
+#scanner.on{display:flex}
+#reader{flex:1;width:100%;overflow:hidden}
+#reader video{object-fit:cover !important;width:100% !important;height:100% !important}
+#scanner .top{position:absolute;top:0;left:0;right:0;z-index:2;padding:calc(var(--safe-t) + 10px) 14px 10px;display:flex;justify-content:space-between;align-items:center;background:linear-gradient(#000a,#0000)}
+#scanner .top button{border:0;background:#fff3;color:#fff;border-radius:999px;padding:9px 16px;min-height:44px}
+#scanner .foot{padding:14px 16px calc(var(--safe-b) + 16px);background:#000;display:grid;gap:10px}
+#scanner .foot p{margin:0;text-align:center;color:#ccc;font-size:14px}
+#scanner .row input{flex:1;background:#222;border:1px solid #444;color:#fff;border-radius:12px;padding:11px 12px;font-size:16px}
+
+/* Dialog & Toast */
+#dlg{position:fixed;inset:0;z-index:40;background:#0008;display:none;align-items:flex-end;justify-content:center;padding:16px 12px calc(var(--safe-b) + 16px)}
+#dlg.on{display:flex}
+#dlg .box{background:var(--card);border-radius:18px;padding:18px;width:100%;max-width:460px}
+#dlg h3{margin:0 0 6px}#dlg p{margin:0 0 14px;color:var(--muted)}
+#toast{position:fixed;left:50%;bottom:calc(var(--safe-b) + 100px);transform:translateX(-50%);z-index:50;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14.5px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
+#toast.on{opacity:1}
+.bars{display:grid;gap:10px;margin-top:6px}
+.bar-row{display:block;width:100%;text-align:left;border:0;background:none;padding:4px 0;min-height:44px}
+.bar-row .lbl{display:flex;justify-content:space-between;gap:10px;font-size:15px}
+.bar-row .lbl span:last-child{color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.bar-row .trk{display:block;height:10px;border-radius:5px;background:var(--kraft2);margin-top:5px;overflow:hidden}
+.bar-row .trk i{display:block;height:100%;border-radius:5px;background:var(--kraft)}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+.kpi b{display:block;font-size:26px;line-height:1.1;font-variant-numeric:tabular-nums}
+.kpi small{color:var(--muted);font-size:13px}
+.linklist{list-style:none;margin:6px 0 0;padding:0}
+.linklist li{border-top:1px solid var(--line)}
+.linklist button{width:100%;text-align:left;border:0;background:none;padding:10px 2px;min-height:44px;display:flex;justify-content:space-between;gap:10px}
+.linklist small{color:var(--muted);white-space:nowrap}
+.groupitems{margin:6px 0 10px;padding:0;list-style:none;color:var(--muted);font-size:14px}
+.groupitems li{padding:2px 0}
+</style>
+</head>
+<body>
+<header><h1 id="title">Lager</h1><p id="subtitle">Dein Keller</p></header>
+
+<main>
+  <!-- LAGER -->
+  <section class="view on" id="v-lager">
+    <input class="search" id="q" type="search" placeholder="Suchen: Name, Marke, Notiz, Barcode" autocomplete="off">
+    <div class="chips" id="catchips"></div>
+    <select id="placefilter"></select>
+    <div class="count" id="count"></div>
+    <div class="list" id="list"></div>
+  </section>
+
+  <!-- ORTE -->
+  <section class="view" id="v-orte">
+    <p class="count">Orte im Keller, z. B. „Regal links, oberstes Brett“ oder „hinter der Tür“. Eine Beschreibung hilft dir, sie später wiederzufinden.</p>
+    <button class="btn pri full" data-act="newplace">Neuen Ort anlegen</button>
+    <div class="list" id="placelist" style="margin-top:12px"></div>
+  </section>
+
+  <!-- ORDNEN -->
+  <section class="view" id="v-ordnen"><div id="ordnen"></div></section>
+
+  <!-- MEHR -->
+  <section class="view" id="v-mehr">
+    <div id="stats"></div>
+    <h2>Sicherung</h2>
+    <div class="card">
+      <p>Deine Daten liegen nur auf diesem iPhone. Erstelle ab und zu ein Backup und speichere es z. B. in iCloud Drive („In Dateien sichern“).</p>
+      <div class="stack" style="margin-top:10px">
+        <button class="btn pri" data-act="export">Backup erstellen</button>
+        <label class="btn" style="margin:0;color:var(--ink);font-size:16px">Backup wiederherstellen<input type="file" id="importfile" accept=".json,application/json" hidden></label>
+      </div>
+    </div>
+    <h2>Info</h2>
+    <div class="card"><p>Produktnamen werden über die freien Datenbanken Open Product Facts, Open Food Facts und UPCitemdb nachgeschlagen. Nicht jedes Produkt ist dort zu finden, dann trägst du den Namen einfach selbst ein.</p><p id="persist"></p></div>
+  </section>
+</main>
+
+<button class="fab" id="fab" data-act="newitem" aria-label="Eintrag ohne Barcode hinzufügen">+</button>
+
+<nav id="tabs">
+  <button data-tab="lager" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 8l9-5 9 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M8 21v-8h8v8"/></svg>Lager</button>
+  <button data-tab="orte"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Orte</button>
+  <button class="scan" data-act="scan" aria-label="Barcode scannen"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M8 8v8M11 8v8M14 8v8M17 8v8"/></svg></span></button>
+  <button data-tab="ordnen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M17.5 14v7M14 17.5h7"/></svg>Ordnen</button>
+  <button data-tab="mehr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Statistik</button>
+</nav>
+
+<!-- EINTRAG -->
+<div class="sheet" id="sheet-item">
+  <div class="bar"><button data-act="closeitem">Abbrechen</button><b id="itemtitle">Neuer Eintrag</b><button class="save" data-act="saveitem">Sichern</button></div>
+  <div class="body">
+    <div class="photo" id="photobox"><span>Foto aufnehmen (optional)</span><input type="file" id="f-photo" accept="image/*"></div>
+    <label for="f-name">Name *</label>
+    <input type="text" id="f-name" placeholder="z. B. Karton PC-Gehäuse" autocomplete="off">
+    <div class="lookup" id="f-lookup"></div>
+    <label for="f-cat">Kategorie</label>
+    <input type="text" id="f-cat" list="catlist" placeholder="Auswählen oder neu eintippen" autocomplete="off">
+    <datalist id="catlist"></datalist>
+    <div class="chips" id="f-sugg"></div>
+    <label for="f-place">Standort</label>
+    <select id="f-place"></select>
+    <label for="f-barcode">Barcode</label>
+    <div class="row"><input type="text" id="f-barcode" inputmode="numeric" placeholder="Kein Barcode" autocomplete="off"><button class="btn" data-act="scanfield">Scannen</button></div>
+    <details id="f-more">
+      <summary>Weitere Angaben</summary>
+      <label for="f-brand">Marke / Hersteller</label><input type="text" id="f-brand" autocomplete="off">
+      <label for="f-qty">Anzahl</label><input type="number" id="f-qty" min="1" inputmode="numeric" placeholder="1">
+      <label for="f-bought">Gekauft am</label><input type="date" id="f-bought">
+      <label for="f-keep">Aufheben bis (z. B. Garantieende)</label><input type="date" id="f-keep">
+      <label for="f-notes">Notiz</label><textarea id="f-notes" placeholder="z. B. Styropor-Einlagen sind mit drin"></textarea>
+    </details>
+    <div style="margin-top:24px"><button class="btn danger full" id="delbtn" data-act="delitem">Eintrag löschen</button></div>
+  </div>
+</div>
+
+<!-- ORT -->
+<div class="sheet" id="sheet-place">
+  <div class="bar"><button data-act="closeplace">Abbrechen</button><b id="placetitle">Neuer Ort</b><button class="save" data-act="saveplace">Sichern</button></div>
+  <div class="body">
+    <label for="p-name">Name *</label><input type="text" id="p-name" placeholder="z. B. Regal links" autocomplete="off">
+    <label for="p-desc">Beschreibung</label><textarea id="p-desc" placeholder="z. B. Metallregal direkt rechts neben der Tür, oberstes Brett"></textarea>
+    <div style="margin-top:24px" class="stack">
+      <button class="btn full" id="placeshow" data-act="showplace">Alles an diesem Ort anzeigen</button>
+      <button class="btn danger full" id="placedel" data-act="delplace">Ort löschen</button>
+    </div>
+  </div>
+</div>
+
+<!-- SCANNER -->
+<div id="scanner">
+  <div class="top"><b>Barcode scannen</b><button data-act="closescan">Schließen</button></div>
+  <div id="reader"></div>
+  <div class="foot">
+    <p id="scanhint">Halte den Barcode des Kartons in den Rahmen.</p>
+    <div class="row"><input id="manualcode" inputmode="numeric" placeholder="oder Nummer eintippen" autocomplete="off"><button class="btn kraft" data-act="manualcode">OK</button></div>
+    <button class="btn full" style="background:#222;border-color:#444;color:#fff" data-act="nobarcode">Ohne Barcode eintragen</button>
+  </div>
+</div>
+
+<div id="dlg"><div class="box"><h3 id="dlg-t"></h3><p id="dlg-p"></p><div class="stack" id="dlg-b"></div></div></div>
+<div id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script>
+{
+/* ---------- Hilfen ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const norm = s => String(s || '').trim().toLowerCase();
+let toastT;
+function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2400); }
+function ask(title, text, buttons){
+  return new Promise(res => {
+    $('#dlg-t').textContent = title; $('#dlg-p').textContent = text || '';
+    const b = $('#dlg-b'); b.innerHTML = '';
+    buttons.forEach(([label, val, cls]) => {
+      const el = document.createElement('button'); el.className = 'btn full ' + (cls || ''); el.textContent = label;
+      el.onclick = () => { $('#dlg').classList.remove('on'); res(val); }; b.appendChild(el);
+    });
+    $('#dlg').classList.add('on');
+  });
+}
+
+/* ---------- Speicher (IndexedDB, nur auf diesem Gerät) ---------- */
+let dbh;
+function openDB(){
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('kellerkatalog', 1);
+    r.onupgradeneeded = () => { const d = r.result; d.createObjectStore('items', {keyPath:'id'}); d.createObjectStore('places', {keyPath:'id'}); };
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+}
+function tx(store, mode, fn){
+  return new Promise((res, rej) => { const t = dbh.transaction(store, mode); const s = t.objectStore(store); const out = fn(s); t.oncomplete = () => res(out && out.result); t.onerror = () => rej(t.error); });
+}
+const getAll = store => tx(store, 'readonly', s => s.getAll());
+const put = (store, obj) => tx(store, 'readwrite', s => s.put(obj));
+const del = (store, id) => tx(store, 'readwrite', s => s.delete(id));
+
+const S = { items: [], places: [], tab: 'lager', q: '', cat: '', place: '', editing: null, photo: null, editingPlace: null, scanMode: 'add' };
+const placeName = id => (S.places.find(p => p.id === id) || {}).name || '';
+const cats = () => { const m = new Map(); S.items.forEach(i => { if (i.category) m.set(i.category, (m.get(i.category) || 0) + 1); }); return [...m].sort((a,b) => a[0].localeCompare(b[0], 'de')); };
+
+/* ---------- Kategorie-Vorschläge ---------- */
+const RULES = [
+  ['Originalverpackungen', ['karton','verpackung','ovp','packung','gehäuse','case','box','tower','monitor','grafikkarte','netzteil','mainboard','router','drucker','lautsprecher','kopfhörer','konsole','playstation','xbox','switch','iphone','ipad','handy','smartphone','laptop','notebook','computer','tv','fernseher','kamera','electronics','computers','camera','phone']],
+  ['Schulsachen', ['schul','heft','ordner','zeugnis','abitur','abi','mappe','federmappe','mäppchen','atlas','schulbuch','klausur','referat','tornister','ranzen','zirkel','taschenrechner','uni','studium','skript','vorlesung']],
+  ['Erinnerungen', ['erinnerung','foto','album','brief','postkarte','tagebuch','andenken','souvenir','urkunde','zeichnung','baby','geburtstag','hochzeit','kinder','kuscheltier','poesiealbum']],
+  ['Möbel', ['stuhl','tisch','regal','schrank','kommode','sessel','sofa','couch','hocker','bett','lattenrost','matratze','lampe','spiegel','nachttisch','schreibtisch','sideboard','furniture']],
+  ['Küche & Haushalt', ['geschirr','teller','tasse','glas','gläser','topf','pfanne','besteck','mixer','toaster','wasserkocher','kaffeemaschine','staubsauger','bügeleisen','kitchen','household','appliance']],
+  ['Werkzeug & Heimwerken', ['werkzeug','bohrer','akkuschrauber','schrauben','dübel','hammer','säge','farbe','pinsel','leiter','zange','kabel','verlängerung','tools','hardware']],
+  ['Bücher & Medien', ['buch','bücher','roman','cd','dvd','blu-ray','vinyl','platte','schallplatte','kassette','comic','zeitschrift','magazin','book','music','movies']],
+  ['Kleidung & Textilien', ['kleid','jacke','mantel','hose','pullover','schuhe','stiefel','bettwäsche','decke','handtuch','vorhang','gardine','kissen','clothing','apparel','shoes']],
+  ['Deko & Saisonales', ['deko','weihnacht','advent','ostern','kerze','lichterkette','baumschmuck','halloween','kranz','vase','bilderrahmen','christmas','decor']],
+  ['Sport & Freizeit', ['sport','fahrrad','helm','ski','snowboard','zelt','schlafsack','rucksack','ball','schläger','inliner','camping','sporting','outdoor']],
+  ['Spiele & Spielzeug', ['spiel','puzzle','lego','playmobil','brettspiel','spielzeug','puppe','toys','games']],
+];
+function suggest(name, barcode, extra){
+  const text = norm([name, extra].join(' '));
+  const existing = cats().map(c => c[0]);
+  const keep = c => existing.find(e => norm(e) === norm(c)) || c;
+  const score = new Map();
+  const add = (c, n) => score.set(keep(c), (score.get(keep(c)) || 0) + n);
+  RULES.forEach(([c, kws]) => kws.forEach(k => { if (text.includes(k)) add(c, k.length > 4 ? 3 : 2); }));
+  if (barcode) add('Originalverpackungen', 2);
+  // Wörter, die schon in einer bestehenden Kategorie vorkommen
+  const words = text.split(/[^a-zäöüß0-9]+/).filter(w => w.length >= 4);
+  if (words.length) S.items.forEach(i => {
+    if (!i.category || (S.editing && i.id === S.editing.id)) return;
+    const iw = norm(i.name + ' ' + (i.brand || ''));
+    if (words.some(w => iw.includes(w))) add(i.category, 2);
+  });
+  return [...score].sort((a,b) => b[1] - a[1]).map(x => x[0]).slice(0, 4);
+}
+
+/* ---------- Produkt nachschlagen ---------- */
+async function getJSON(url, ms = 7000){
+  const ac = new AbortController(); const t = setTimeout(() => ac.abort(), ms);
+  try { const r = await fetch(url, {signal: ac.signal}); if (!r.ok) return null; return await r.json(); } catch { return null; } finally { clearTimeout(t); }
+}
+async function lookup(code){
+  const off = host => getJSON(`https://${host}/api/v2/product/${encodeURIComponent(code)}.json?fields=product_name,product_name_de,brands,categories`)
+    .then(j => j && j.status === 1 && j.product ? { name: j.product.product_name_de || j.product.product_name, brand: (j.product.brands || '').split(',')[0], extra: j.product.categories, src: host } : null);
+  const upc = getJSON(`https://api.upcitemdb.com/prod/trial/lookup?upc=${encodeURIComponent(code)}`)
+    .then(j => j && j.items && j.items[0] ? { name: j.items[0].title, brand: j.items[0].brand, extra: j.items[0].category, src: 'UPCitemdb' } : null);
+  const res = await Promise.all([off('world.openproductsfacts.org'), upc, off('world.openfoodfacts.org')]);
+  return res.find(r => r && r.name) || null;
+}
+
+/* ---------- Ansichten ---------- */
+const TITLES = { lager: ['Lager', 'Dein Keller'], orte: ['Orte', 'Wo was steht'], ordnen: ['Ordnen', 'Vorschläge zum Sortieren'], mehr: ['Statistik', 'Überblick & Ausmisten'] };
+function setTab(t){
+  S.tab = t;
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + t));
+  document.querySelectorAll('nav [data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  $('#title').textContent = TITLES[t][0]; $('#subtitle').textContent = TITLES[t][1];
+  $('#fab').style.display = t === 'lager' ? '' : 'none';
+  render(); window.scrollTo(0, 0);
+}
+function thumb(i){ return i.photo ? `<span class="thumb"><img src="${i.photo}" alt=""></span>` : `<span class="thumb">${esc((i.name || '?')[0].toUpperCase())}</span>`; }
+
+function renderLager(){
+  const cs = cats(); const none = S.items.filter(i => !i.category).length;
+  $('#catchips').innerHTML = `<button class="chip ${S.cat === '' ? 'on' : ''}" data-cat="">Alle ${S.items.length}</button>` +
+    cs.map(([c, n]) => `<button class="chip ${S.cat === c ? 'on' : ''}" data-cat="${esc(c)}">${esc(c)} ${n}</button>`).join('') +
+    (none ? `<button class="chip ${S.cat === '__none' ? 'on' : ''}" data-cat="__none">Ohne Kategorie ${none}</button>` : '');
+  $('#placefilter').innerHTML = `<option value="">Alle Orte</option>` + S.places.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('') + `<option value="__none">Ohne Ort</option>`;
+  $('#placefilter').value = S.place;
+  const q = norm(S.q);
+  const list = S.items.filter(i =>
+    (S.cat === '' || (S.cat === '__none' ? !i.category : i.category === S.cat)) &&
+    (S.place === '' || (S.place === '__none' ? !i.placeId : i.placeId === S.place)) &&
+    (!q || norm([i.name, i.brand, i.notes, i.barcode, i.category, placeName(i.placeId)].join(' ')).includes(q))
+  ).sort((a,b) => a.name.localeCompare(b.name, 'de'));
+  $('#count').textContent = `${list.length} ${list.length === 1 ? 'Eintrag' : 'Einträge'}`;
+  if (!S.items.length){ $('#list').innerHTML = `<div class="empty"><b>Noch leer</b>Tippe unten auf den Scan-Knopf, um einen Karton zu erfassen, oder auf ＋ für Dinge ohne Barcode.</div>`; return; }
+  $('#list').innerHTML = list.length ? list.map(i => `<button class="item" data-open="${esc(i.id)}">${thumb(i)}<span style="flex:1"><b>${esc(i.name)}${i.qty > 1 ? ' ×' + esc(i.qty) : ''}</b><small>${esc(i.category || 'Ohne Kategorie')} · ${esc(placeName(i.placeId) || 'Ohne Ort')}</small></span></button>`).join('')
+    : `<div class="empty"><b>Nichts gefunden</b>Ändere die Suche oder die Filter.</div>`;
+}
+
+function renderOrte(){
+  $('#placelist').innerHTML = S.places.length ? S.places.slice().sort((a,b) => a.name.localeCompare(b.name, 'de')).map(p => {
+    const n = S.items.filter(i => i.placeId === p.id).length;
+    return `<button class="item" data-place="${esc(p.id)}"><span style="flex:1"><b>${esc(p.name)}</b><small>${esc(p.desc || 'Keine Beschreibung')}</small></span><small>${n}</small></button>`;
+  }).join('') : `<div class="empty"><b>Noch keine Orte</b>Lege deine Regale und Ecken an. Das geht auch direkt beim Erfassen eines Eintrags.</div>`;
+}
+
+function similarPairs(){
+  const cs = cats().map(c => c[0]); const stem = s => norm(s).replace(/(en|er|e|n|s)$/,'').replace(/[^a-zäöüß0-9]/g,'');
+  const out = [];
+  for (let a = 0; a < cs.length; a++) for (let b = a + 1; b < cs.length; b++){
+    const x = stem(cs[a]), y = stem(cs[b]);
+    if (x && y && (x === y || (Math.min(x.length, y.length) >= 5 && (x.includes(y) || y.includes(x))))) out.push([cs[a], cs[b]]);
+  }
+  return out;
+}
+function renderOrdnen(){
+  let h = '';
+  const unc = S.items.filter(i => !i.category);
+  const groups = new Map(); const rest = [];
+  unc.forEach(i => { const s = suggest(i.name, i.barcode, i.brand)[0]; if (s) { if (!groups.has(s)) groups.set(s, []); groups.get(s).push(i); } else rest.push(i); });
+  h += `<h2>Einträge ohne Kategorie</h2>`;
+  if (!unc.length) h += `<div class="card"><p>Alle Einträge haben eine Kategorie.</p></div>`;
+  [...groups].sort((a,b) => b[1].length - a[1].length).forEach(([c, arr]) => {
+    h += `<div class="card"><h3>${esc(c)}</h3><p>Vorschlag für ${arr.length} ${arr.length === 1 ? 'Eintrag' : 'Einträge'}:</p><ul class="groupitems">${arr.slice(0, 8).map(i => `<li>${esc(i.name)}</li>`).join('')}${arr.length > 8 ? `<li>… und ${arr.length - 8} weitere</li>` : ''}</ul><button class="btn kraft full" data-apply="${esc(c)}" data-ids="${esc(arr.map(i => i.id).join(','))}">${arr.length > 1 ? 'Alle' : 'Eintrag'} in „${esc(c)}“ einsortieren</button></div>`;
+  });
+  if (rest.length) h += `<div class="card"><h3>Dafür habe ich keinen Vorschlag</h3><ul class="groupitems">${rest.map(i => `<li><a href="#" data-open="${esc(i.id)}" style="color:inherit">${esc(i.name)}</a></li>`).join('')}</ul><p>Tippe einen Eintrag an und gib eine Kategorie ein.</p></div>`;
+  const pairs = similarPairs();
+  if (pairs.length){
+    h += `<h2>Ähnliche Kategorien</h2>`;
+    pairs.forEach(([a, b]) => { h += `<div class="card"><p>„${esc(a)}“ und „${esc(b)}“ meinen vielleicht dasselbe.</p><div class="row" style="margin-top:8px"><button class="btn" style="flex:1" data-merge="${esc(b)}" data-into="${esc(a)}">→ ${esc(a)}</button><button class="btn" style="flex:1" data-merge="${esc(a)}" data-into="${esc(b)}">→ ${esc(b)}</button></div></div>`; });
+  }
+  const big = cats().filter(c => c[1] >= 15);
+  if (big.length){
+    h += `<h2>Große Kategorien</h2>`;
+    big.forEach(([c, n]) => { h += `<div class="card"><p>„${esc(c)}“ hat ${n} Einträge. Vielleicht lohnt es sich, sie aufzuteilen, z. B. nach Ort oder Jahrzehnt. Tippe unten auf die Kategorie, um sie umzubenennen.</p></div>`; });
+  }
+  h += `<h2>Alle Kategorien</h2>`;
+  const cs = cats();
+  h += cs.length ? `<div class="list">${cs.map(([c, n]) => `<button class="item" data-rename="${esc(c)}"><span style="flex:1"><b>${esc(c)}</b><small>Antippen zum Umbenennen oder Zusammenführen</small></span><small>${n}</small></button>`).join('')}</div>` : `<div class="card"><p>Noch keine Kategorien. Sie entstehen, sobald du beim Erfassen eine eintippst.</p></div>`;
+  $('#ordnen').innerHTML = h;
+}
+
+function renderMehr(){
+  const N = S.items.length;
+  if (!N){ $('#stats').innerHTML = `<div class="empty"><b>Noch keine Zahlen</b>Sobald du Einträge erfasst hast, siehst du hier, wie sich dein Keller verteilt und was weg darf.</div>`; return; }
+  const today = new Date().toISOString().slice(0,10);
+  const in60 = new Date(Date.now() + 60*864e5).toISOString().slice(0,10);
+  const old5 = new Date(Date.now() - 5*365*864e5).toISOString().slice(0,10);
+  const pct = n => Math.round(n / N * 100);
+  const li = (arr, sub) => `<ul class="linklist">${arr.slice(0, 12).map(i => `<li><button data-open="${esc(i.id)}"><span>${esc(i.name)}</span><small>${esc(sub(i))}</small></button></li>`).join('')}${arr.length > 12 ? `<li><button disabled><span>… und ${arr.length - 12} weitere</span></button></li>` : ''}</ul>`;
+  const de = d => d ? d.split('-').reverse().join('.') : '';
+  let h = `<div class="kpis"><div class="kpi"><b>${N}</b><small>Einträge</small></div><div class="kpi"><b>${cats().length}</b><small>Kategorien</small></div><div class="kpi"><b>${S.places.length}</b><small>Orte</small></div></div>`;
+
+  // Verteilung nach Kategorie
+  const cs = cats().sort((a,b) => b[1] - a[1]); const none = S.items.filter(i => !i.category).length;
+  const max = Math.max(none, ...cs.map(c => c[1]));
+  const bar = (label, n, v) => `<button class="bar-row" data-act="gocat" data-v="${esc(v)}"><span class="lbl"><span>${esc(label)}</span><span>${n} · ${pct(n)} %</span></span><span class="trk"><i style="width:${Math.max(2, n / max * 100)}%"></i></span></button>`;
+  h += `<h2>Verteilung nach Kategorie</h2><div class="card"><div class="bars">${cs.map(([c, n]) => bar(c, n, c)).join('')}${none ? bar('Ohne Kategorie', none, '__none') : ''}</div></div>`;
+
+  // Ausmisten
+  const due = S.items.filter(i => i.keepUntil && i.keepUntil < today).sort((a,b) => a.keepUntil.localeCompare(b.keepUntil));
+  const soon = S.items.filter(i => i.keepUntil && i.keepUntil >= today && i.keepUntil <= in60).sort((a,b) => a.keepUntil.localeCompare(b.keepUntil));
+  const old = S.items.filter(i => i.bought && i.bought < old5).sort((a,b) => a.bought.localeCompare(b.bought));
+  h += `<h2>Ausmisten</h2>`;
+  h += `<div class="card"><h3>Darf weg</h3>` + (due.length ? `<p>Das „Aufheben bis“-Datum ist vorbei.</p>${li(due, i => 'seit ' + de(i.keepUntil))}` : `<p>Nichts. Trage beim Erfassen ein „Aufheben bis“-Datum ein, z. B. das Garantieende eines Geräts. Dann erscheint der Karton hier, sobald er weg darf.</p>`) + `</div>`;
+  if (soon.length) h += `<div class="card"><h3>Bald fällig</h3><p>In den nächsten 60 Tagen.</p>${li(soon, i => 'bis ' + de(i.keepUntil))}</div>`;
+  if (old.length) h += `<div class="card"><h3>Über 5 Jahre alt</h3><p>Gekauft vor mehr als fünf Jahren. Brauchst du die Verpackung dafür noch?</p>${li(old, i => de(i.bought))}</div>`;
+
+  // Unvollständig
+  const noCat = none, noPlace = S.items.filter(i => !i.placeId).length, noPhoto = S.items.filter(i => !i.photo);
+  h += `<div class="card"><h3>Unvollständige Einträge</h3><ul class="linklist">
+    <li><button data-act="gocat" data-v="__none" ${noCat ? '' : 'disabled'}><span>Ohne Kategorie</span><small>${noCat}</small></button></li>
+    <li><button data-act="goplace" data-v="__none" ${noPlace ? '' : 'disabled'}><span>Ohne Ort</span><small>${noPlace}</small></button></li>
+  </ul>${noPhoto.length ? `<p style="margin-top:10px">Ohne Foto: ${noPhoto.length}</p>${li(noPhoto, i => i.category || '')}` : ''}</div>`;
+  $('#stats').innerHTML = h;
+}
+function render(){ ({lager: renderLager, orte: renderOrte, ordnen: renderOrdnen, mehr: renderMehr})[S.tab](); }
+
+/* ---------- Eintrag bearbeiten ---------- */
+function fillPlaceSelect(sel){
+  $('#f-place').innerHTML = `<option value="">Kein Ort</option>` + S.places.slice().sort((a,b) => a.name.localeCompare(b.name, 'de')).map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('') + `<option value="__new">＋ Neuer Ort …</option>`;
+  $('#f-place').value = sel || '';
+}
+function setPhoto(src){ S.photo = src; $('#photobox').querySelector('span,img')?.remove(); const el = src ? Object.assign(document.createElement('img'), {src, alt:''}) : Object.assign(document.createElement('span'), {textContent:'Foto aufnehmen (optional)'}); $('#photobox').prepend(el); }
+function updateSugg(){
+  const s = suggest($('#f-name').value, $('#f-barcode').value, $('#f-brand').value + ' ' + (S.lookupExtra || '')).filter(c => norm(c) !== norm($('#f-cat').value));
+  $('#f-sugg').innerHTML = s.map(c => `<button class="chip sugg" data-sugg="${esc(c)}">${esc(c)}</button>`).join('');
+}
+function openItem(item, preset = {}){
+  S.editing = item; S.lookupExtra = '';
+  const v = Object.assign({ name:'', category:'', placeId: S.lastPlace || '', barcode:'', brand:'', qty:'', bought:'', keepUntil:'', notes:'', photo:null }, item || {}, preset);
+  $('#itemtitle').textContent = item ? 'Bearbeiten' : 'Neuer Eintrag';
+  $('#f-name').value = v.name; $('#f-cat').value = v.category; $('#f-barcode').value = v.barcode;
+  $('#f-brand').value = v.brand || ''; $('#f-qty').value = v.qty || ''; $('#f-bought').value = v.bought || ''; $('#f-keep').value = v.keepUntil || ''; $('#f-notes').value = v.notes || '';
+  $('#f-more').open = !!(v.brand || v.qty > 1 || v.bought || v.keepUntil || v.notes);
+  $('#catlist').innerHTML = cats().map(c => `<option value="${esc(c[0])}">`).join('');
+  fillPlaceSelect(v.placeId); setPhoto(v.photo); $('#f-lookup').textContent = '';
+  $('#delbtn').style.display = item ? '' : 'none';
+  updateSugg(); $('#sheet-item').classList.add('on');
+}
+async function runLookup(code){
+  $('#f-lookup').textContent = 'Suche Produktnamen …';
+  const r = await lookup(code);
+  if (!$('#sheet-item').classList.contains('on') || $('#f-barcode').value !== code) return;
+  if (r){
+    if (!$('#f-name').value.trim()) $('#f-name').value = 'Karton ' + r.name.trim();
+    if (r.brand && !$('#f-brand').value) $('#f-brand').value = r.brand.trim();
+    S.lookupExtra = r.extra || '';
+    $('#f-lookup').textContent = `Gefunden (${r.src}). Du kannst den Namen anpassen.`;
+  } else $('#f-lookup').textContent = 'Produkt nicht gefunden. Bitte Namen selbst eintragen.';
+  updateSugg();
+}
+async function saveItem(){
+  const name = $('#f-name').value.trim();
+  if (!name){ toast('Bitte einen Namen eingeben'); $('#f-name').focus(); return; }
+  const placeId = $('#f-place').value === '__new' ? '' : $('#f-place').value;
+  const it = Object.assign({}, S.editing || { id: uid(), created: Date.now() }, {
+    name, category: $('#f-cat').value.trim(), placeId, barcode: $('#f-barcode').value.trim(),
+    brand: $('#f-brand').value.trim(), qty: parseInt($('#f-qty').value, 10) || 1, bought: $('#f-bought').value,
+    keepUntil: $('#f-keep').value, notes: $('#f-notes').value.trim(), photo: S.photo, updated: Date.now()
+  });
+  try { await put('items', it); } catch { toast('Speichern fehlgeschlagen'); return; }
+  const i = S.items.findIndex(x => x.id === it.id); if (i >= 0) S.items[i] = it; else S.items.push(it);
+  S.lastPlace = placeId; $('#sheet-item').classList.remove('on'); render(); toast('Gesichert');
+}
+async function readPhoto(file){
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+    const max = 900, k = Math.min(1, max / Math.max(img.width, img.height));
+    const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.72);
+  } finally { URL.revokeObjectURL(url); }
+}
+
+/* ---------- Orte ---------- */
+function openPlace(p){
+  resetPlaceSheet(); S.editingPlace = p; $('#placetitle').textContent = p ? 'Ort bearbeiten' : 'Neuer Ort';
+  $('#p-name').value = p ? p.name : ''; $('#p-desc').value = p ? (p.desc || '') : '';
+  $('#placedel').style.display = p ? '' : 'none'; $('#placeshow').style.display = p ? '' : 'none';
+  $('#sheet-place').classList.add('on');
+}
+async function savePlace(){
+  const name = $('#p-name').value.trim(); if (!name){ toast('Bitte einen Namen eingeben'); return; }
+  const p = Object.assign({}, S.editingPlace || { id: uid() }, { name, desc: $('#p-desc').value.trim() });
+  await put('places', p);
+  const i = S.places.findIndex(x => x.id === p.id); if (i >= 0) S.places[i] = p; else S.places.push(p);
+  $('#sheet-place').classList.remove('on');
+  if (S.placeReturn){ S.placeReturn = false; fillPlaceSelect(p.id); }
+  render(); toast('Ort gesichert');
+}
+
+/* ---------- Scanner ---------- */
+let scanner = null, scanBusy = false;
+async function openScanner(mode){
+  S.scanMode = mode; scanBusy = false; $('#manualcode').value = '';
+  $('#scanner').classList.add('on'); $('#scanhint').textContent = 'Kamera startet …';
+  const H = window.Html5Qrcode || (window.__Html5QrcodeLibrary__ || {}).Html5Qrcode;
+  const F = window.Html5QrcodeSupportedFormats || (window.__Html5QrcodeLibrary__ || {}).Html5QrcodeSupportedFormats;
+  if (!H){ $('#scanhint').textContent = 'Scanner konnte nicht geladen werden (keine Verbindung?). Tippe die Nummer unten ein.'; return; }
+  try {
+    scanner = new H('reader', { verbose: false, formatsToSupport: F ? [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128, F.CODE_39, F.ITF, F.QR_CODE] : undefined, experimentalFeatures: { useBarCodeDetectorIfSupported: true } });
+    await scanner.start({ facingMode: 'environment' }, { fps: 12, qrbox: (w, h) => ({ width: Math.floor(Math.min(w * 0.85, 360)), height: Math.floor(Math.min(h * 0.35, 170)) }) }, code => onCode(code), () => {});
+    $('#scanhint').textContent = 'Halte den Barcode des Kartons in den Rahmen.';
+  } catch (e) {
+    $('#scanhint').textContent = 'Kein Kamerazugriff. Erlaube die Kamera in den iPhone-Einstellungen oder tippe die Nummer unten ein.';
+  }
+}
+async function closeScanner(){
+  $('#scanner').classList.remove('on');
+  if (scanner){ try { await scanner.stop(); } catch {} try { scanner.clear(); } catch {} scanner = null; }
+}
+async function onCode(code){
+  if (scanBusy) return; scanBusy = true; code = String(code).trim();
+  if (navigator.vibrate) navigator.vibrate(60);
+  await closeScanner();
+  if (S.scanMode === 'field'){ $('#f-barcode').value = code; updateSugg(); runLookup(code); return; }
+  const dup = S.items.find(i => i.barcode === code);
+  if (dup){
+    const a = await ask('Schon im Lager', `„${dup.name}“ (${placeName(dup.placeId) || 'ohne Ort'}) hat diesen Barcode bereits.`, [['Eintrag öffnen', 'open', 'pri'], ['Trotzdem neu anlegen', 'new'], ['Abbrechen', null]]);
+    if (a === 'open') return openItem(dup);
+    if (a !== 'new') return;
+  }
+  openItem(null, { barcode: code }); runLookup(code);
+}
+
+/* ---------- Backup ---------- */
+async function exportData(){
+  const data = JSON.stringify({ app: 'kellerkatalog', version: 1, exported: new Date().toISOString(), items: S.items, places: S.places });
+  const name = `kellerkatalog-${new Date().toISOString().slice(0,10)}.json`;
+  const file = new File([data], name, { type: 'application/json' });
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Kellerkatalog-Backup' }); return; }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+async function importData(file){
+  try {
+    const d = JSON.parse(await file.text());
+    if (d.app !== 'kellerkatalog' || !Array.isArray(d.items)) throw 0;
+    const a = await ask('Backup wiederherstellen?', `${d.items.length} Einträge und ${(d.places || []).length} Orte. Einträge mit gleicher ID werden überschrieben, alles andere bleibt.`, [['Wiederherstellen', true, 'pri'], ['Abbrechen', false]]);
+    if (!a) return;
+    for (const p of d.places || []) await put('places', p);
+    for (const i of d.items) await put('items', i);
+    S.items = await getAll('items'); S.places = await getAll('places'); render(); toast('Backup wiederhergestellt');
+  } catch { toast('Diese Datei ist kein gültiges Backup'); }
+}
+
+/* ---------- Ereignisse ---------- */
+document.addEventListener('click', async e => {
+  const t = e.target.closest('[data-act],[data-tab],[data-cat],[data-open],[data-place],[data-sugg],[data-apply],[data-merge],[data-rename]');
+  if (!t) return;
+  const d = t.dataset;
+  if (d.tab) return setTab(d.tab);
+  if (d.cat !== undefined) { S.cat = d.cat; return renderLager(); }
+  if (d.open) { e.preventDefault(); return openItem(S.items.find(i => i.id === d.open)); }
+  if (d.place) return openPlace(S.places.find(p => p.id === d.place));
+  if (d.sugg) { $('#f-cat').value = d.sugg; return updateSugg(); }
+  if (d.apply) {
+    const ids = d.ids.split(',');
+    for (const it of S.items.filter(i => ids.includes(i.id))) { it.category = d.apply; it.updated = Date.now(); await put('items', it); }
+    render(); return toast(`${ids.length} einsortiert in „${d.apply}“`);
+  }
+  if (d.merge) { await renameCat(d.merge, d.into); return; }
+  if (d.rename) {
+    return openRename(d.rename);
+  }
+  switch (d.act){
+    case 'scan': return openScanner('add');
+    case 'scanfield': return openScanner('field');
+    case 'closescan': return closeScanner();
+    case 'manualcode': { const c = $('#manualcode').value.replace(/\s/g, ''); if (c) onCode(c); return; }
+    case 'newitem': return openItem(null);
+    case 'nobarcode': await closeScanner(); return openItem(null);
+    case 'gocat': S.cat = t.dataset.v; S.place = ''; S.q = ''; $('#q').value = ''; return setTab('lager');
+    case 'goplace': S.place = t.dataset.v; S.cat = ''; S.q = ''; $('#q').value = ''; return setTab('lager');
+    case 'closeitem': return $('#sheet-item').classList.remove('on');
+    case 'saveitem': return saveItem();
+    case 'delitem': {
+      const a = await ask('Eintrag löschen?', `„${S.editing.name}“ wird endgültig entfernt.`, [['Löschen', true, 'danger'], ['Abbrechen', false]]);
+      if (!a) return; await del('items', S.editing.id); S.items = S.items.filter(i => i.id !== S.editing.id);
+      $('#sheet-item').classList.remove('on'); render(); return toast('Gelöscht');
+    }
+    case 'newplace': return openPlace(null);
+    case 'closeplace': S.placeReturn = false; return $('#sheet-place').classList.remove('on');
+    case 'saveplace': return S.renamingCat ? saveRename() : savePlace();
+    case 'showplace': { S.place = S.editingPlace.id; S.cat = ''; $('#sheet-place').classList.remove('on'); return setTab('lager'); }
+    case 'delplace': {
+      const p = S.editingPlace; const n = S.items.filter(i => i.placeId === p.id).length;
+      const a = await ask('Ort löschen?', n ? `${n} Einträge an diesem Ort sind danach „ohne Ort“.` : `„${p.name}“ wird entfernt.`, [['Löschen', true, 'danger'], ['Abbrechen', false]]);
+      if (!a) return;
+      for (const it of S.items.filter(i => i.placeId === p.id)) { it.placeId = ''; await put('items', it); }
+      await del('places', p.id); S.places = S.places.filter(x => x.id !== p.id); if (S.place === p.id) S.place = '';
+      $('#sheet-place').classList.remove('on'); render(); return toast('Ort gelöscht');
+    }
+    case 'export': return exportData();
+  }
+});
+// Kategorie umbenennen nutzt das Orts-Formular als einfaches Eingabefeld
+function openRename(c){
+  S.renamingCat = c; $('#placetitle').textContent = 'Kategorie umbenennen';
+  $('#p-name').value = c; $('#p-desc').closest('.body').querySelectorAll('label')[1].style.display = 'none'; $('#p-desc').style.display = 'none';
+  $('#placedel').style.display = 'none'; $('#placeshow').style.display = 'none'; $('#sheet-place').classList.add('on');
+}
+async function saveRename(){
+  const into = $('#p-name').value.trim(); const from = S.renamingCat; resetPlaceSheet();
+  $('#sheet-place').classList.remove('on'); if (into && into !== from) await renameCat(from, into);
+}
+function resetPlaceSheet(){ S.renamingCat = null; $('#p-desc').style.display = ''; $('#p-desc').closest('.body').querySelectorAll('label')[1].style.display = ''; }
+async function renameCat(from, into){
+  const hit = S.items.filter(i => i.category === from);
+  for (const it of hit) { it.category = into; it.updated = Date.now(); await put('items', it); }
+  if (S.cat === from) S.cat = into; render(); toast(`${hit.length} Einträge → „${into}“`);
+}
+$('#sheet-place').addEventListener('click', e => { if (e.target.closest('[data-act="closeplace"]')) resetPlaceSheet(); });
+
+$('#q').addEventListener('input', e => { S.q = e.target.value; renderLager(); });
+$('#placefilter').addEventListener('change', e => { S.place = e.target.value; renderLager(); });
+$('#f-name').addEventListener('input', updateSugg);
+$('#f-cat').addEventListener('input', updateSugg);
+$('#f-place').addEventListener('change', e => { if (e.target.value === '__new') { e.target.value = ''; S.placeReturn = true; openPlace(null); } });
+$('#f-photo').addEventListener('change', async e => { const f = e.target.files[0]; if (f) { try { setPhoto(await readPhoto(f)); } catch { toast('Foto konnte nicht gelesen werden'); } } e.target.value = ''; });
+$('#importfile').addEventListener('change', e => { const f = e.target.files[0]; if (f) importData(f); e.target.value = ''; });
+
+/* ---------- Start ---------- */
+(async () => {
+  try { dbh = await openDB(); S.items = await getAll('items'); S.places = await getAll('places'); }
+  catch { toast('Speicher nicht verfügbar'); }
+  render();
+  try { const ok = navigator.storage && navigator.storage.persist && await navigator.storage.persist(); $('#persist').textContent = ok ? 'Dauerhafte Speicherung ist aktiviert.' : 'Tipp: Füge die App zum Home-Bildschirm hinzu, damit iOS die Daten dauerhaft behält.'; } catch {}
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+})();
+}
+</script>
+</body>
+</html>
